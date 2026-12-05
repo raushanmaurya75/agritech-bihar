@@ -20,6 +20,7 @@
 
   // Relative URLs so the same files work at / (Node) and /repo-name/ (GitHub Pages).
   function loadData() {
+    if (/github\.io$/.test(location.hostname)) return fetch('data.json').then(function (r) { return r.json(); });
     return fetch('api/bootstrap').then(function (r) {
       if (!r.ok) throw new Error('no api');
       return r.json();
