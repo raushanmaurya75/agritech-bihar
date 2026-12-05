@@ -23,7 +23,7 @@ npm test       # 30+ tests, Node built-in test runner
 - **Code quality**: small modules (`data.js`, `app.js`, `server.js`), plain readable code, one dependency (express).
 - **Security**: strict Content-Security-Policy (header on the server, meta tag on static hosting), HSTS, CORP and other headers, no inline scripts, `textContent` rendering (no XSS), input cleaning and validation, 10 kb body limit, per-IP rate limit, `x-powered-by` off, non-root container, no secrets.
 - **Efficiency**: no database, static file caching, tiny image, fast cold start.
-- **Testing**: 30+ tests: endpoints, validation, headers, rate limit, malformed and oversized bodies, the shared front-end logic (filters, estimator, form validation) and static checks of the page markup (labels, landmarks, no inline scripts). CI runs them on every push.
+- **Testing**: 30+ tests: endpoints, validation, headers, rate limit, malformed and oversized bodies, the shared front-end logic (filters, estimator, form validation) and static checks of the page markup (labels, landmarks, no inline scripts).
 - **Accessibility**: skip link, landmarks, labelled fields, `aria-live` results, field errors tied with `aria-describedby`, visible focus, text contrast above 4.5:1 and form borders above 3:1 (checked), scrollable table region, `lang="hi"` on Hindi text, reduced-motion safe.
 - **Problem statement alignment**: gives Bihar farmers local crop, price and scheme information plus a support channel.
 
@@ -36,7 +36,6 @@ src/        Express app (app.js), data (data.js), entry point (server.js)
 public/     Front end: index.html, style.css, app.js (DOM), logic.js (pure logic shared with the server)
 test/       api.test.js (HTTP, headers, limits), logic.test.js (shared logic, markup accessibility checks)
 scripts/    build-pages.js, deploy-pages.sh
-.github/    CI workflow (npm test on every push)
 ```
 
 ## Deploy to Google Cloud Run (optional)
