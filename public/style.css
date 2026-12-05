@@ -14,7 +14,7 @@ h2{color:var(--g);margin-top:0}
 .row{display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end}
 .row>div{flex:1 1 180px}
 label{display:block;font-weight:600;margin-bottom:.25rem}
-input,select,textarea{width:100%;padding:.6rem;font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff}
+input,select,textarea{width:100%;min-height:44px;padding:.6rem;font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff}
 form#query-form>div{margin-bottom:1rem}
 button{background:var(--g);color:#fff;border:0;border-radius:6px;padding:.7rem 1.4rem;font:inherit;font-weight:600;cursor:pointer;min-height:44px}
 button:hover{background:#2e7d32}
