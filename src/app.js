@@ -1,13 +1,10 @@
 const express = require('express');
 const path = require('path');
 const { crops, prices, schemes } = require('./data');
+const logic = require('../public/logic');
 
 const SEASONS = ['kharif', 'rabi', 'zaid'];
-const PHONE_RE = /^[6-9][0-9]{9}$/;
-
-function clean(value, max) {
-  return String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
-}
+const { clean } = logic;
 
 // Small in-memory rate limiter, no extra dependency needed.
 function rateLimit({ windowMs, max }) {
@@ -36,7 +33,9 @@ function securityHeaders(req, res, next) {
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'no-referrer',
     'Permissions-Policy': 'geolocation=(), camera=(), microphone=()',
-    'Cross-Origin-Opener-Policy': 'same-origin'
+    'Cross-Origin-Opener-Policy': 'same-origin',
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Strict-Transport-Security': 'max-age=15552000; includeSubDomains'
   });
   next();
 }
@@ -54,6 +53,7 @@ function createApp(options = {}) {
 
   // One call for the whole reference dataset. The front end filters locally.
   app.get('/api/bootstrap', (req, res) => {
+    res.set('Cache-Control', 'public, max-age=300');
     res.json({ crops, prices, schemes, note: 'Indicative sample prices in Rs. Check your local mandi for live rates.' });
   });
 
@@ -96,39 +96,20 @@ function createApp(options = {}) {
     res.json({ count: list.length, schemes: list });
   });
 
-  // Simple calculator: expected income for an area, crop and yield.
+  // Income calculator. The maths lives in public/logic.js, shared with the static site.
   app.post('/api/estimate', (req, res) => {
-    const { cropId, acres, yieldPerAcre, costPerAcre } = req.body || {};
-    const crop = crops.find(c => c.id === cropId);
-    const a = Number(acres), y = Number(yieldPerAcre), cost = Number(costPerAcre || 0);
-    if (!crop) return res.status(400).json({ error: 'Unknown crop' });
-    if (![a, y, cost].every(Number.isFinite) || a <= 0 || a > 1000 || y <= 0 || y > 10000 || cost < 0 || cost > 10000000) {
-      return res.status(400).json({ error: 'acres, yieldPerAcre and costPerAcre must be sensible positive numbers' });
-    }
-    const rows = prices.filter(p => p.cropId === crop.id);
-    if (!rows.length) return res.status(404).json({ error: 'No price data for this crop' });
-    const modal = rows.reduce((s, p) => s + (p.min + p.max) / 2, 0) / rows.length;
-    const revenue = Math.round(a * y * modal);
-    const totalCost = Math.round(a * cost);
-    res.json({ crop: crop.name, pricePerUnit: Math.round(modal), revenue, totalCost, profit: revenue - totalCost });
+    const result = logic.estimate(crops, prices, req.body || {});
+    if (result.error) return res.status(result.missing ? 404 : 400).json({ error: result.error });
+    res.json(result);
   });
 
   app.post('/api/queries', (req, res) => {
-    const body = req.body || {};
-    const name = clean(body.name, 60);
-    const phone = clean(body.phone, 10);
-    const district = clean(body.district, 40);
-    const message = clean(body.message, 500);
-    const errors = {};
-    if (name.length < 2) errors.name = 'Enter your name';
-    if (!PHONE_RE.test(phone)) errors.phone = 'Enter a 10 digit mobile number';
-    if (!district) errors.district = 'Choose your district';
-    if (message.length < 10) errors.message = 'Describe your question in at least 10 characters';
-    if (Object.keys(errors).length) return res.status(400).json({ error: 'Please fix the form', fields: errors });
+    const { value, fields } = logic.validateQuery(req.body);
+    if (Object.keys(fields).length) return res.status(400).json({ error: 'Please fix the form', fields });
     if (queries.length >= 1000) queries.shift();
-    const record = { id: queries.length + 1, name, district, message, createdAt: new Date().toISOString() };
-    queries.push({ ...record, phone });
-    res.status(201).json({ id: record.id, status: 'received', message: 'Thank you. An agriculture officer will call you.' });
+    const id = queries.length + 1;
+    queries.push({ id, ...value, createdAt: new Date().toISOString() });
+    res.status(201).json({ id, status: 'received', message: 'Thank you. An agriculture officer will call you.' });
   });
 
   app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));

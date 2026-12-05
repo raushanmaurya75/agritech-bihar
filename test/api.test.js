@@ -102,3 +102,10 @@ test('static data.json matches source data', async () => {
   assert.deepStrictEqual(j.prices, prices);
   assert.deepStrictEqual(j.schemes, schemes);
 });
+
+test('hardening headers and bootstrap caching', async () => {
+  const r = await fetch(base + '/api/bootstrap');
+  assert.ok(r.headers.get('strict-transport-security'));
+  assert.strictEqual(r.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.match(r.headers.get('cache-control'), /max-age=300/);
+});

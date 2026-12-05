@@ -2,7 +2,7 @@
   'use strict';
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   var FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var PHONE_RE = /^[6-9][0-9]{9}$/;
+  var L = window.AgriLogic;
   var data = { crops: [], prices: [], schemes: [], note: '' };
   var live = false; // true when the Node API answered, false on static hosting (GitHub Pages)
 
@@ -15,7 +15,7 @@
   }
   function add(parent) { for (var i = 1; i < arguments.length; i++) parent.appendChild(arguments[i]); return parent; }
   function rupee(n) { return 'Rs ' + Number(n).toLocaleString('en-IN'); }
-  function clean(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max); }
+  var clean = L.clean;
   function cropById(id) { return data.crops.filter(function (c) { return c.id === id; })[0]; }
 
   // Relative URLs so the same files work at / (Node) and /repo-name/ (GitHub Pages).
@@ -32,8 +32,7 @@
   // ---------- calendar ----------
   function names(list) { return list.map(function (c) { return c.name.replace(/ \(.*\)/, ''); }).join(', ') || 'Nothing major'; }
   function renderNow(month) {
-    var sow = data.crops.filter(function (c) { return c.sowMonths.indexOf(month) > -1; });
-    var har = data.crops.filter(function (c) { return c.harvestMonths.indexOf(month) > -1; });
+    var due = L.cropsForMonth(data.crops, month), sow = due.sow, har = due.harvest;
     $('month-label').textContent = 'Today: ' + FULL[month - 1];
     var box = $('now'); box.textContent = '';
     var a = el('div'); add(a, el('h3', 'Sow in ' + FULL[month - 1]), el('p', names(sow)));
@@ -68,12 +67,7 @@
     return list.map(function (m) { return MONTHS[m - 1]; }).join(', ');
   }
   function renderCrops() {
-    var season = $('season').value, district = $('district').value, q = clean($('q').value, 40).toLowerCase();
-    var list = data.crops.filter(function (c) {
-      return (!season || c.season === season) &&
-        (!district || c.regions.indexOf(district) > -1) &&
-        (!q || c.name.toLowerCase().indexOf(q) > -1 || c.nameHi.indexOf(q) > -1);
-    });
+    var list = L.filterCrops(data.crops, { season: $('season').value, district: $('district').value, q: $('q').value });
     var box = $('crop-list'); box.textContent = '';
     list.forEach(function (c) {
       var d = el('details');
@@ -130,18 +124,7 @@
   }
 
   // ---------- estimator ----------
-  function estimateLocal(cropId, acres, yld, cost) {
-    var crop = cropById(cropId);
-    var a = Number(acres), y = Number(yld), c = Number(cost || 0);
-    if (!crop) return { error: 'Choose a crop' };
-    if (![a, y, c].every(isFinite) || a <= 0 || a > 1000 || y <= 0 || y > 10000 || c < 0 || c > 10000000) {
-      return { error: 'Enter land, yield and cost as sensible positive numbers' };
-    }
-    var rows = data.prices.filter(function (p) { return p.cropId === crop.id; });
-    var modal = rows.reduce(function (s, p) { return s + (p.min + p.max) / 2; }, 0) / rows.length;
-    var revenue = Math.round(a * y * modal), total = Math.round(a * c);
-    return { crop: crop.name, pricePerUnit: Math.round(modal), revenue: revenue, totalCost: total, profit: revenue - total };
-  }
+  function estimateLocal(v) { return L.estimate(data.crops, data.prices, v); }
   function showEstimate(r) {
     var box = $('est-result'); box.textContent = '';
     if (r.error) { box.appendChild(el('p', r.error, 'result')); return; }
@@ -160,18 +143,10 @@
       if (fields && fields[k]) $('f-' + k).setAttribute('aria-invalid', 'true'); else $('f-' + k).removeAttribute('aria-invalid');
     });
   }
-  function validateQuery(b) {
-    var f = {};
-    if (b.name.length < 2) f.name = 'Enter your name';
-    if (!PHONE_RE.test(b.phone)) f.phone = 'Enter a 10 digit mobile number';
-    if (!b.district) f.district = 'Choose your district';
-    if (b.message.length < 10) f.message = 'Describe your question in at least 10 characters';
-    return f;
-  }
   function submitQuery(e) {
     e.preventDefault();
-    var b = { name: clean($('f-name').value, 60), phone: clean($('f-phone').value, 10), district: clean($('f-district').value, 40), message: clean($('f-message').value, 500) };
-    var f = validateQuery(b), out = $('query-result');
+    var checked = L.validateQuery({ name: $('f-name').value, phone: $('f-phone').value, district: $('f-district').value, message: $('f-message').value });
+    var b = checked.value, f = checked.fields, out = $('query-result');
     setErrors(f); out.textContent = '';
     var keys = Object.keys(f);
     if (keys.length) { $('f-' + keys[0]).focus(); out.textContent = 'Please fix the highlighted fields'; return; }
@@ -196,8 +171,8 @@
     if (live) {
       fetch('api/estimate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) })
         .then(function (r) { return r.json(); }).then(showEstimate)
-        .catch(function () { showEstimate(estimateLocal(v.cropId, v.acres, v.yieldPerAcre, v.costPerAcre)); });
-    } else showEstimate(estimateLocal(v.cropId, v.acres, v.yieldPerAcre, v.costPerAcre));
+        .catch(function () { showEstimate(estimateLocal(v)); });
+    } else showEstimate(estimateLocal(v));
   }
 
   function init(d) {
