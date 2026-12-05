@@ -24,12 +24,12 @@
    * @returns {Promise<{crops: Array, prices: Array, schemes: Array, note: string}>}
    */
   function loadData() {
-    if (/github\.io$/.test(location.hostname)) return fetch('data.json?v=20261205d').then(function (r) { return r.json(); });
+    if (/github\.io$/.test(location.hostname)) return fetch('data.json?v=20261205e').then(function (r) { return r.json(); });
     return fetch('api/bootstrap').then(function (r) {
       if (!r.ok) throw new Error('no api');
       return r.json();
     }).then(function (j) { live = true; return j; }).catch(function () {
-      return fetch('data.json?v=20261205d').then(function (r) { return r.json(); });
+      return fetch('data.json?v=20261205e').then(function (r) { return r.json(); });
     });
   }
 

@@ -204,3 +204,13 @@ test('built docs folder matches the public source (Pages never drifts)', () => {
   const dj = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'data.json'), 'utf8'));
   assert.deepStrictEqual(dj.crops, crops);
 });
+
+test('a crop whose window just closed says so, instead of "10 months from now"', () => {
+  const r = L.advise(data, base); // December
+  const lentil = r.recommendations.concat(r.others).find(x => x.crop.id === 'lentil');
+  assert.ok(lentil.cautions.some(c => /just closed/.test(c)), lentil.cautions.join(' | '));
+  assert.ok(!lentil.cautions.some(c => /10 months from now/.test(c)));
+  // a crop genuinely months away keeps the "months from now" wording
+  const litchi = r.recommendations.concat(r.others).find(x => x.crop.id === 'litchi');
+  assert.ok(litchi.cautions.some(c => /months from now/.test(c)));
+});

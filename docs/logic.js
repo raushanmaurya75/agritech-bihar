@@ -143,10 +143,12 @@
     else { score += 22; reasons.push('It needs ' + crop.water.toLowerCase() + ' water, less than you have, so irrigation cost stays low.'); }
 
     var soonest = Math.min.apply(null, crop.sowMonths.map(function (m) { return monthGap(ctx.month, m); }));
-    if (soonest === 0) { score += 40; reasons.push('The sowing window is open now (' + monthList(crop.sowMonths) + ').'); }
-    else if (soonest === 1) { score += 22; reasons.push('Sowing opens next month (' + monthList(crop.sowMonths) + '), so you can prepare now.'); }
-    else if (soonest === 11) { score += 12; cautions.push('The sowing window just closed last month (' + monthList(crop.sowMonths) + '). Sow only if the field is ready and the variety is short duration.'); }
-    else { cautions.push('Sowing is in ' + monthList(crop.sowMonths) + ', ' + soonest + ' months from now.'); }
+    var justPassed = Math.min.apply(null, crop.sowMonths.map(function (m) { return monthGap(m, ctx.month); })); // months since the most recent sow month
+    var timing; // profit counts less when the sowing time is far away
+    if (soonest === 0) { score += 40; timing = 1; reasons.push('The sowing window is open now (' + monthList(crop.sowMonths) + ').'); }
+    else if (soonest === 1) { score += 22; timing = 0.8; reasons.push('Sowing opens next month (' + monthList(crop.sowMonths) + '), so you can prepare now.'); }
+    else if (justPassed <= 2) { score += 12; timing = 0.5; cautions.push('The sowing window (' + monthList(crop.sowMonths) + ') just closed; the next chance is in about ' + soonest + ' months. Sow late only if the field is ready and the variety is short duration.'); }
+    else { timing = 0.25; cautions.push('Sowing is in ' + monthList(crop.sowMonths) + ', ' + soonest + ' months from now.'); }
 
     if (ctx.district && crop.regions.indexOf(ctx.district) > -1) { score += 20; reasons.push('It is commonly grown in ' + ctx.district + '.'); }
     else if (ctx.district) { cautions.push('Not a usual crop in ' + ctx.district + ', so local advice and seed may be harder to find.'); }
@@ -162,7 +164,6 @@
     var revenue = ppq === null ? 0 : Math.round(ctx.acres * crop.yieldQ * ppq);
     var cost = Math.round(ctx.acres * crop.costAcre);
     if (crop.longTerm) cautions.push('Tree crop: the orchard takes several years to bear fruit, so the income shown is for a mature orchard.');
-    var timing = soonest === 0 ? 1 : soonest === 1 ? 0.8 : soonest === 11 ? 0.5 : 0.25; // profit counts less when the sowing time is far away
     if (crop.longTerm) timing *= 0.5;
     return { crop: crop, timing: timing, score: score, reasons: reasons, cautions: cautions, estimate: { revenue: revenue, cost: cost, profit: revenue - cost } };
   }
