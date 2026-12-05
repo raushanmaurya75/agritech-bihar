@@ -35,7 +35,9 @@ function securityHeaders(req, res, next) {
     'Permissions-Policy': 'geolocation=(), camera=(), microphone=()',
     'Cross-Origin-Opener-Policy': 'same-origin',
     'Cross-Origin-Resource-Policy': 'same-origin',
-    'Strict-Transport-Security': 'max-age=15552000; includeSubDomains'
+    'Strict-Transport-Security': 'max-age=15552000; includeSubDomains',
+    'X-DNS-Prefetch-Control': 'off',
+    'X-Permitted-Cross-Domain-Policies': 'none'
   });
   next();
 }
@@ -70,7 +72,7 @@ function createApp(options = {}) {
   });
 
   app.get('/api/crops/:id', (req, res) => {
-    const crop = crops.find(c => c.id === req.params.id);
+    const crop = crops.find(c => c.id === clean(req.params.id, 20).toLowerCase());
     if (!crop) return res.status(404).json({ error: 'Crop not found' });
     res.json(crop);
   });
@@ -111,6 +113,7 @@ function createApp(options = {}) {
   });
 
   app.post('/api/queries', (req, res) => {
+    res.set('Cache-Control', 'no-store'); // answers can hold personal details; never cache them
     const { value, fields } = logic.validateQuery(req.body);
     if (Object.keys(fields).length) return res.status(400).json({ error: 'Please fix the form', fields });
     if (queries.length >= 1000) queries.shift();

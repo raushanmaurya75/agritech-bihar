@@ -11,8 +11,8 @@ Kisan Saathi is a farmer help portal for Bihar. It gives context-aware crop advi
 The core is the **Kisan Saathi advisor** (`advise()` in `public/logic.js`). The farmer gives district, land in acres, water available, soil and month (today by default). For each crop the advisor:
 1. **Rules out** crops the water cannot support (for example rice needs high water; makhana needs a pond).
 2. **Scores** the rest out of 125: sowing window (open now 40, opens next month 22, just closed 12), water match (30, or 22 if the crop needs less water than available), district fit (20), soil fit (10), and a profit bonus (up to 25, square-root scaled, reduced when sowing is far away and for tree crops).
-3. **Explains** each pick in words (why it fits, what to watch out for) and shows an income, cost and profit estimate for the farmer's acres.
-4. **Matches schemes** to the farmer (for example PM-KISAN for 5 acres or less, the diesel subsidy only when irrigation is limited) and gives next steps.
+3. **Explains** each pick in words (why it fits, what to watch out for) and shows an income, cost and profit estimate for the farmer's acres, plus the season the month falls in (kharif, rabi or zaid) and a one-line Hindi summary.
+4. **Matches schemes** to the farmer (for example PM-KISAN for 5 acres or less, the diesel subsidy only when irrigation is limited) and gives next steps, including one water-specific tip.
 
 Prices in different units (quintal, kg, 10 kg) are converted to rupees per quintal so crops compare fairly.
 
@@ -30,7 +30,7 @@ Prices in different units (quintal, kg, 10 kg) are converted to rupees per quint
 - Litchi is a tree crop, so its income is for a mature orchard and its score is reduced.
 
 ## Features
-- **Kisan Saathi advisor**: ranked crops with reasons, schemes and next steps for your district, land, water, soil and month.
+- **Kisan Saathi advisor**: ranked crops with reasons, schemes and next steps for your district, land, water, soil and month. Opens with the current season (kharif, rabi or zaid) and a one-line Hindi summary of the top pick.
 - **Crop calendar and guide**: sow and harvest months, filters by season, district and name.
 - **Mandi prices**: min, max and average per crop and mandi (sample data).
 - **Government schemes**: PM-KISAN, PM Fasal Bima, Kisan Credit Card, Soil Health Card, Bihar Diesel Anudan.
@@ -41,17 +41,18 @@ Prices in different units (quintal, kg, 10 kg) are converted to rupees per quint
 ```
 npm install
 npm start      # http://localhost:8080
-npm test       # 40+ tests, Node built-in test runner
+npm test       # 50+ tests, Node built-in test runner
+npm run lint   # ESLint, zero errors
 ```
 
 ## API
 `POST /api/advice` (advisor), `GET /health`, `GET /api/crops?season=&district=&q=`, `GET /api/crops/:id`, `GET /api/districts`, `GET /api/prices?crop=`, `GET /api/schemes?tag=`, `POST /api/estimate`, `POST /api/queries`
 
 ## How it covers the judging parameters
-- **Code quality**: small modules, decisions isolated in one pure, documented, unit-tested file (`public/logic.js`) shared by server and browser, plain readable code, one dependency (express), ESLint config and EditorConfig.
-- **Security**: strict Content-Security-Policy (header on the server, meta tag on static hosting), HSTS, CORP and other headers, no inline scripts, `textContent` rendering (no XSS), input cleaning and validation, 10 kb body limit, per-IP rate limit, `x-powered-by` off, non-root container, no secrets.
+- **Code quality**: small modules, decisions isolated in one pure, JSDoc-documented, unit-tested file (`public/logic.js`) shared by server and browser, plain readable code, one dependency (express), ESLint (`npm run lint`, zero errors) and EditorConfig.
+- **Security**: strict Content-Security-Policy with `connect-src` and `upgrade-insecure-requests` (header on the server, meta tag on static hosting), HSTS, CORP, COOP, DNS-prefetch and cross-domain-policy lockdown, `no-referrer` policy, no inline scripts, `textContent` rendering (no XSS), input cleaning and validation on every endpoint including path parameters, query answers marked `no-store`, 10 kb body limit, per-IP rate limit, `x-powered-by` off, non-root container with health check, `npm audit` clean, no secrets.
 - **Efficiency**: no database, static file caching, tiny image, fast cold start.
-- **Testing**: 40+ tests: endpoints, validation, headers, rate limit, malformed and oversized bodies, the shared front-end logic (advisor ranking, water exclusion, month and soil effects, scheme matching, filters, estimator, form validation) and static checks of the page markup (labels, landmarks, no inline scripts).
+- **Testing**: 50+ tests: endpoints, validation, headers, caching rules, rate limit, malformed and oversized bodies, the shared front-end logic (advisor ranking, season detection, water exclusion, month and soil effects, scheme matching, filters, estimator, form validation limits, hostile input) and static checks of the page markup (labels, landmarks, no inline scripts, full CSP) plus a parity check that the built Pages folder matches the source.
 - **Accessibility**: skip link, landmarks, labelled fields, `aria-live` results, field errors tied with `aria-describedby`, visible focus, text contrast above 4.5:1 and form borders above 3:1 (checked), scrollable table region, `lang="hi"` on Hindi text, reduced-motion safe.
 - **Problem statement alignment**: a context-aware advisor (district, land, water, soil, month) that ranks crops with visible reasoning, matches schemes and shows expected income, built for small Bihar farms.
 

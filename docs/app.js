@@ -15,17 +15,21 @@
   }
   function add(parent) { for (var i = 1; i < arguments.length; i++) parent.appendChild(arguments[i]); return parent; }
   function rupee(n) { return 'Rs ' + Number(n).toLocaleString('en-IN'); }
-  var clean = L.clean;
   function cropById(id) { return data.crops.filter(function (c) { return c.id === id; })[0]; }
 
-  // Relative URLs so the same files work at / (Node) and /repo-name/ (GitHub Pages).
+  /**
+   * Loads the reference dataset once. On GitHub Pages there is no API, so it reads
+   * the bundled data.json; against the Node server it prefers api/bootstrap and falls
+   * back to data.json when the API is unreachable.
+   * @returns {Promise<{crops: Array, prices: Array, schemes: Array, note: string}>}
+   */
   function loadData() {
-    if (/github\.io$/.test(location.hostname)) return fetch('data.json?v=20261205c').then(function (r) { return r.json(); });
+    if (/github\.io$/.test(location.hostname)) return fetch('data.json?v=20261205d').then(function (r) { return r.json(); });
     return fetch('api/bootstrap').then(function (r) {
       if (!r.ok) throw new Error('no api');
       return r.json();
     }).then(function (j) { live = true; return j; }).catch(function () {
-      return fetch('data.json?v=20261205c').then(function (r) { return r.json(); });
+      return fetch('data.json?v=20261205d').then(function (r) { return r.json(); });
     });
   }
 
@@ -161,7 +165,7 @@
         var saved = JSON.parse(localStorage.getItem('agritech-queries') || '[]');
         saved.push({ name: b.name, district: b.district, message: b.message, at: new Date().toISOString() });
         localStorage.setItem('agritech-queries', JSON.stringify(saved.slice(-20)));
-      } catch (err) { /* storage may be blocked; ignore */ }
+      } catch { /* storage may be blocked; the demo still works without it */ }
       done('Thank you. Demo mode: your question is saved on this device only.');
     }
   }
@@ -197,6 +201,12 @@
     if (r.error) { box.appendChild(el('p', r.error, 'result')); return; }
     var c = r.ctx;
     box.appendChild(el('p', 'For ' + c.acres + ' acres in ' + c.district + ', ' + FULL[c.month - 1] + '. Ranked by season, water, district, soil and profit.', 'muted'));
+    if (r.seasonNote) box.appendChild(el('p', r.seasonNote, 'muted'));
+    if (r.recommendations.length) {
+      var hi = el('p', 'सबसे उपयुक्त फसल: ' + r.recommendations[0].crop.nameHi + ' (' + r.recommendations[0].percent + '% उपयुक्त)', 'hi-line');
+      hi.setAttribute('lang', 'hi');
+      box.appendChild(hi);
+    }
     if (!r.recommendations.length) box.appendChild(el('p', r.nextSteps[0], 'result'));
     var ol = el('ol', null, 'picks');
     r.recommendations.forEach(function (x, i) {

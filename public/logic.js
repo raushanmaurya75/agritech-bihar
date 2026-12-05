@@ -8,10 +8,23 @@
   'use strict';
   var PHONE_RE = /^[6-9][0-9]{9}$/;
 
+  /**
+   * Makes untrusted text safe to store and show: strips control characters, trims, caps length.
+   * Rendering uses textContent everywhere, so cleaned text can never become markup.
+   * @param {*} value any user-supplied value
+   * @param {number} max maximum length kept
+   * @returns {string}
+   */
   function clean(value, max) {
     return String(value == null ? '' : value).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
   }
 
+  /**
+   * Filters the crop list by season, district and a name search (English or Hindi).
+   * @param {Array} crops full crop list
+   * @param {{season?: string, district?: string, q?: string}} opts
+   * @returns {Array} matching crops
+   */
   function filterCrops(crops, opts) {
     var season = opts.season || '', district = opts.district || '';
     var q = clean(opts.q, 40).toLowerCase();
@@ -22,13 +35,20 @@
     });
   }
 
+  /** Mean of mandi midpoint prices for a crop, or null when no mandi lists it. */
   function averagePrice(prices, cropId) {
     var rows = prices.filter(function (p) { return p.cropId === cropId; });
     if (!rows.length) return null;
     return rows.reduce(function (s, p) { return s + (p.min + p.max) / 2; }, 0) / rows.length;
   }
 
-  /* Returns { error } or { crop, pricePerUnit, revenue, totalCost, profit }. */
+  /**
+   * Income estimate for one crop: revenue, cost and profit for the farmer's land.
+   * @param {Array} crops
+   * @param {Array} prices
+   * @param {{cropId: string, acres: number, yieldPerAcre: number, costPerAcre?: number}} input
+   * @returns {{error: string, missing?: boolean} | {crop: string, pricePerUnit: number, revenue: number, totalCost: number, profit: number}}
+   */
   function estimate(crops, prices, input) {
     var crop = crops.filter(function (c) { return c.id === input.cropId; })[0];
     var a = Number(input.acres), y = Number(input.yieldPerAcre), c = Number(input.costPerAcre || 0);
@@ -42,7 +62,11 @@
     return { crop: crop.name, pricePerUnit: Math.round(avg), revenue: revenue, totalCost: totalCost, profit: revenue - totalCost };
   }
 
-  /* Cleans a question form and returns { value, fields } where fields holds any errors. */
+  /**
+   * Cleans and validates the question form.
+   * @param {{name?, phone?, district?, message?}} body raw form body
+   * @returns {{value: object, fields: object}} value is the cleaned form; fields maps bad field names to messages (empty when valid)
+   */
   function validateQuery(body) {
     body = body || {};
     var value = { name: clean(body.name, 60), phone: clean(body.phone, 10), district: clean(body.district, 40), message: clean(body.message, 500) };
@@ -54,7 +78,7 @@
     return { value: value, fields: fields };
   }
 
-  /* Months list for a given month number (1-12). */
+  /** Crops to sow and to harvest in a given month (1-12): { sow: [], harvest: [] }. */
   function cropsForMonth(crops, month) {
     return {
       sow: crops.filter(function (c) { return c.sowMonths.indexOf(month) > -1; }),
@@ -69,6 +93,31 @@
   var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var UNITS_PER_QUINTAL = { 'quintal': 1, 'kg': 100, '10 kg': 10 };
 
+  /**
+   * Growing season for a month, as Bihar's agriculture calendar divides the year.
+   * @param {number} month 1-12
+   * @returns {'kharif'|'rabi'|'zaid'} kharif Jun-Oct (monsoon), rabi Nov-Apr (winter), zaid May (summer gap)
+   */
+  function seasonOf(month) {
+    if (month >= 6 && month <= 10) return 'kharif';
+    if (month === 5) return 'zaid';
+    return 'rabi';
+  }
+
+  var SEASON_NOTE = {
+    kharif: 'Kharif season (monsoon sowing, June to October): paddy and maize decisions matter most now. Watch the rain forecast before sowing.',
+    rabi: 'Rabi season (winter sowing, November to April): wheat, lentil and mustard are the main decisions now. Sow early for the best yield.',
+    zaid: 'Zaid season (the short summer gap): finish harvest and prepare the field; monsoon sowing starts next month.'
+  };
+
+  /** One practical water tip per availability level, added to the advisor's next steps. */
+  var WATER_STEP = {
+    low: 'Mulch between rows and choose short-duration varieties to stretch limited water.',
+    medium: 'Plan irrigation for the two critical stages: crown-root initiation and flowering.',
+    high: 'Even with plenty of water, drain the field 10 days before harvest to protect grain quality.',
+    pond: 'Repair pond banks and nets before the season; fish in the same pond can add a second income.'
+  };
+
   function monthGap(from, to) { return (to - from + 12) % 12; } // months until `to`, 0 = same month
 
   /* Rs per quintal for a crop, converted from each mandi's unit, averaged over mandis. */
@@ -82,7 +131,8 @@
   function monthList(months) { return months.map(function (m) { return MONTH_NAMES[m - 1].slice(0, 3); }).join(', '); }
 
   /* Scores one crop for a farmer's context. Returns null when the crop is not workable at all
-     (the water it needs is more than the farmer has), so it is never recommended. */
+     (the water it needs is more than the farmer has), so it is never recommended.
+     score: sowing window 40/22/12, water match 30/22, district fit 20, soil fit 10. */
   function scoreCrop(crop, prices, ctx) {
     var reasons = [], cautions = [], score = 0;
     var avail = WATER_RANK[ctx.water], need = NEED_RANK[crop.water];
@@ -132,9 +182,12 @@
     return out;
   }
 
-  /* Ranked, explained crop advice for one farmer.
-     ctx: { district, acres, water: low|medium|high|pond, soil: any|sandy|loam|clay, month: 1-12 }
-     Returns { error } or { ctx, recommendations[], excluded[], schemes[], nextSteps[] }. */
+  /**
+   * Ranked, explained crop advice for one farmer.
+   * @param {{crops: Array, prices: Array, schemes: Array}} data reference dataset
+   * @param {{district: string, acres: number, water: 'low'|'medium'|'high'|'pond', soil?: 'any'|'sandy'|'loam'|'clay', month: number}} input
+   * @returns {{error: string} | {ctx: object, seasonNote: string, recommendations: Array, others: Array, excluded: Array, schemes: Array, nextSteps: string[]}}
+   */
   function advise(data, input) {
     input = input || {};
     var ctx = {
@@ -170,9 +223,11 @@
       steps.push(gap === 0 ? 'Start field preparation and sowing of ' + best.name.replace(/ \(.*\)/, '') + ' now.' : 'Plan ' + best.name.replace(/ \(.*\)/, '') + ' for ' + monthList(best.sowMonths) + ' and prepare the field before that.');
       steps.push('Get a free soil test from the block agriculture office before buying fertiliser.');
       steps.push('Enrol for crop insurance through your bank or CSC before the season cut-off.');
+      steps.push(WATER_STEP[ctx.water]);
     } else steps.push('No crop fits your water level this month. Ask a local agriculture officer about pumps, ponds or drought-hardy varieties.');
-    return { ctx: ctx, recommendations: top, others: scored.slice(3), excluded: excluded, schemes: matchSchemes(data.schemes, ctx), nextSteps: steps };
+    ctx.season = seasonOf(ctx.month);
+    return { ctx: ctx, seasonNote: SEASON_NOTE[ctx.season], recommendations: top, others: scored.slice(3), excluded: excluded, schemes: matchSchemes(data.schemes, ctx), nextSteps: steps };
   }
 
-  return { advise: advise, pricePerQuintal: pricePerQuintal, matchSchemes: matchSchemes, clean: clean, filterCrops: filterCrops, averagePrice: averagePrice, estimate: estimate, validateQuery: validateQuery, cropsForMonth: cropsForMonth };
+  return { advise: advise, seasonOf: seasonOf, pricePerQuintal: pricePerQuintal, matchSchemes: matchSchemes, clean: clean, filterCrops: filterCrops, averagePrice: averagePrice, estimate: estimate, validateQuery: validateQuery, cropsForMonth: cropsForMonth };
 });

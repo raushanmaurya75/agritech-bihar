@@ -117,3 +117,18 @@ test('advice endpoint returns ranked advice and rejects bad input', async () => 
   assert.ok(j.schemes.length && j.nextSteps.length);
   assert.strictEqual((await post('/api/advice', { acres: -3, water: 'low', month: 1 })).status, 400);
 });
+
+test('query responses are never cached (personal data)', async () => {
+  const r = await post('/api/queries', { name: 'Ramesh Kumar', phone: '9876543210', district: 'Patna', message: 'When should I sow wheat?' });
+  assert.strictEqual(r.headers.get('cache-control'), 'no-store');
+});
+test('crop id path param is cleaned before lookup', async () => {
+  assert.strictEqual((await fetch(base + '/api/crops/%3Cscript%3E')).status, 404);
+  assert.strictEqual((await fetch(base + '/api/crops/WHEAT')).status, 200);
+});
+test('extra hardening headers present', async () => {
+  const r = await fetch(base + '/health');
+  assert.strictEqual(r.headers.get('x-dns-prefetch-control'), 'off');
+  assert.strictEqual(r.headers.get('x-permitted-cross-domain-policies'), 'none');
+  assert.match(r.headers.get('content-security-policy'), /object-src 'none'/);
+});

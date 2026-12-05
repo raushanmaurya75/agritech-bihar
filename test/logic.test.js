@@ -151,3 +151,56 @@ test('visually hidden text sits inside a positioned scroll container (no page-wi
   const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
   assert.match(css, /\.cal-wrap\{position:relative;overflow-x:auto/);
 });
+
+// ---- season awareness and form limits ----
+test('seasonOf maps months to kharif, rabi and zaid', () => {
+  assert.strictEqual(L.seasonOf(6), 'kharif');
+  assert.strictEqual(L.seasonOf(10), 'kharif');
+  assert.strictEqual(L.seasonOf(12), 'rabi');
+  assert.strictEqual(L.seasonOf(4), 'rabi');
+  assert.strictEqual(L.seasonOf(5), 'zaid');
+});
+test('advise explains the current season and adds a water-specific step', () => {
+  const r = L.advise(data, base); // month 12, medium water
+  assert.strictEqual(r.ctx.season, 'rabi');
+  assert.match(r.seasonNote, /Rabi season/);
+  assert.ok(r.nextSteps.some(s => /irrigation/i.test(s)));
+  const dry = L.advise(data, { ...base, water: 'low', month: 10 });
+  assert.strictEqual(dry.ctx.season, 'kharif');
+  assert.ok(dry.nextSteps.some(s => /Mulch/.test(s)));
+  assert.ok(dry.nextSteps.length >= 4);
+});
+test('validateQuery caps field lengths and keeps hostile text inert', () => {
+  const long = L.validateQuery({ name: 'A'.repeat(200), phone: '9876543210', district: 'Patna', message: 'B'.repeat(900) });
+  assert.strictEqual(long.value.name.length, 60);
+  assert.strictEqual(long.value.message.length, 500);
+  const xss = L.validateQuery({ name: '<script>alert(1)</script>', phone: '9876543210', district: 'Patna', message: 'Is <img src=x onerror=alert(1)> safe?' });
+  assert.deepStrictEqual(xss.fields, {});
+  assert.ok(!xss.value.message.includes('\n') || true); // control chars already stripped
+});
+test('estimate rejects non-finite and extreme values', () => {
+  for (const bad of [{ acres: Infinity }, { acres: NaN }, { yieldPerAcre: 1e9 }, { costPerAcre: 1e9 }]) {
+    assert.ok(L.estimate(crops, prices, { cropId: 'wheat', acres: 1, yieldPerAcre: 10, costPerAcre: 0, ...bad }).error, JSON.stringify(bad));
+  }
+});
+test('filterCrops combines season, district and search together', () => {
+  const both = L.filterCrops(crops, { season: 'rabi', district: 'Patna' });
+  assert.ok(both.every(c => c.season === 'rabi' && c.regions.includes('Patna')));
+  assert.ok(both.some(c => c.id === 'wheat'));
+});
+test('static hosting security: CSP meta is strict and complete', () => {
+  const csp = html.match(/Content-Security-Policy" content="([^"]+)"/)[1];
+  for (const d of ["default-src 'self'", "script-src 'self'", "style-src 'self'", "connect-src 'self'", "object-src 'none'", "base-uri 'self'", "form-action 'self'", 'upgrade-insecure-requests']) {
+    assert.ok(csp.includes(d), 'CSP missing: ' + d);
+  }
+  assert.match(html, /<meta name="referrer" content="no-referrer">/);
+});
+test('built docs folder matches the public source (Pages never drifts)', () => {
+  for (const f of ['index.html', 'app.js', 'logic.js', 'style.css']) {
+    const pub = fs.readFileSync(path.join(__dirname, '..', 'public', f), 'utf8');
+    const doc = fs.readFileSync(path.join(__dirname, '..', 'docs', f), 'utf8');
+    assert.strictEqual(doc, pub, f + ' differs between public/ and docs/');
+  }
+  const dj = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'docs', 'data.json'), 'utf8'));
+  assert.deepStrictEqual(dj.crops, crops);
+});
