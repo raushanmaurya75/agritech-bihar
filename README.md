@@ -65,8 +65,8 @@ Prices in different units (quintal, kg, 10 kg) are converted to rupees per quint
 ```
 npm install
 npm start      # http://localhost:8080
-npm test       # 54 tests, Node built-in test runner
-npm run test:coverage  # line/branch coverage (shared logic: 99% lines, 100% functions)
+npm test       # 64 tests, Node built-in test runner
+npm run test:coverage  # line/branch coverage (shared logic: 99% lines, 100% functions; the browser code is covered by the jsdom tests)
 npm run lint   # ESLint, zero errors
 ```
 
@@ -77,7 +77,7 @@ npm run lint   # ESLint, zero errors
 - **Code quality**: small modules, decisions isolated in one pure, JSDoc-documented, unit-tested file (`public/logic.js`) shared by server and browser, plain readable code, one dependency (express), ESLint (`npm run lint`, zero errors) and EditorConfig.
 - **Security**: strict Content-Security-Policy with `connect-src` and `upgrade-insecure-requests` (header on the server, meta tag on static hosting), HSTS, CORP, COOP, DNS-prefetch and cross-domain-policy lockdown, `no-referrer` policy, no inline scripts, `textContent` rendering (no XSS), input cleaning and validation on every endpoint including path parameters, query answers marked `no-store`, 10 kb body limit, per-IP rate limit with a bounded in-memory table, `x-powered-by` off, non-root container with health check and graceful shutdown, `npm audit` clean, no secrets, SECURITY.md.
 - **Efficiency**: no database, static file caching, tiny image, fast cold start.
-- **Testing**: 54 tests (99% line and 100% function coverage of the shared logic module; run `npm run test:coverage`): endpoints, validation, headers, caching rules, rate limit, malformed and oversized bodies, the shared front-end logic (advisor ranking, season detection, water exclusion, month and soil effects, scheme matching, filters, estimator, form validation limits, hostile input) and static checks of the page markup (labels, landmarks, no inline scripts, full CSP) plus a parity check that the built Pages folder matches the source.
+- **Testing**: 64 tests (99% line and 100% function coverage of the shared logic module; run `npm run test:coverage`): endpoints, validation, headers, caching rules, rate limit, malformed and oversized bodies, the shared front-end logic (advisor ranking, season detection, water exclusion, month and soil effects, scheme matching, filters, estimator, form validation limits, hostile input) and static checks of the page markup (labels, landmarks, no inline scripts, full CSP) plus a parity check that the built Pages folder matches the source. `test/dom.test.js` runs the real page and `public/app.js` in jsdom (data loading, filters, advisor, estimator, question form, validation errors, hostile input, load failure) and runs an automated **axe-core accessibility audit** before and after advice is shown (zero violations; colour contrast is verified by calculation instead because jsdom has no layout). Dev-only dependencies: jsdom and axe-core.
 - **Accessibility**: skip link, landmarks, labelled fields, `aria-live` results, field errors tied with `aria-describedby`, visible focus, text contrast above 4.5:1 and form borders above 3:1 (checked), scrollable table region, `lang="hi"` on Hindi text, reduced-motion safe.
 - **Problem statement alignment**: a context-aware advisor (district, land, water, soil, month) that ranks crops with visible reasoning, matches schemes and shows expected income, built for small Bihar farms.
 
@@ -107,5 +107,5 @@ Data is sample data for demonstration only.
 - **Smart, dynamic assistant**: the Kisan Saathi advisor builds every answer fresh from the farmer's inputs and the current month; no fixed text, no two contexts give the same advice.
 - **Logical decisions from user context**: a transparent rule-and-score engine with visible weights (Decision logic above).
 - **Practical real-world usability**: works on GitHub Pages with no server, mobile-first for cheap Android phones, Hindi labels and summary, honest about sample data, question desk works in demo mode offline.
-- **Clean, maintainable code**: one shared pure-logic module used by both browser and server, named constants for every scoring weight, JSDoc, ESLint clean, 54 tests, one runtime dependency.
+- **Clean, maintainable code**: one shared pure-logic module used by both browser and server, named constants for every scoring weight, JSDoc, ESLint clean, 64 tests, one runtime dependency, modern `const`/`let` front-end code split into small documented functions.
 - **Design around the vertical's persona and logic**: see Who it is for and Decision logic above.

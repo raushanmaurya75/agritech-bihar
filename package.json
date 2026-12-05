@@ -16,5 +16,9 @@
   "license": "MIT",
   "dependencies": {
     "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.0.1"
   }
 }
