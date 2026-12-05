@@ -146,3 +146,8 @@ test('advisor form is labelled in the page', () => {
   for (const id of ['a-district', 'a-acres', 'a-month', 'a-water', 'a-soil']) assert.ok(html.includes(`for="${id}"`), id);
   assert.match(html, /id="adv-result"[^>]*aria-live="polite"/);
 });
+
+test('visually hidden text sits inside a positioned scroll container (no page-wide overflow on phones)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'style.css'), 'utf8');
+  assert.match(css, /\.cal-wrap\{position:relative;overflow-x:auto/);
+});
