@@ -22,6 +22,10 @@ function rateLimit({ windowMs, max }) {
       res.set('Retry-After', String(Math.ceil((entry.start + windowMs - now) / 1000)));
       return res.status(429).json({ error: 'Too many requests. Please try again shortly.' });
     }
+    // Sweep expired entries occasionally so the map cannot grow without bound.
+    if (hits.size > 1000) {
+      for (const [k, v] of hits) { if (now - v.start > windowMs) hits.delete(k); }
+    }
     next();
   };
 }

@@ -87,6 +87,12 @@
   }
 
 
+  /* Scoring weights for the advisor, total 125 (SCORE.MAX). Kept as named constants so
+     the balance between signals is visible in one place and tunable without hunting literals. */
+  var SCORE = { SOW_NOW: 40, SOW_NEXT: 22, SOW_CLOSED: 12, WATER_EXACT: 30, WATER_LESS: 22, DISTRICT: 20, SOIL: 10, PROFIT_MAX: 25, MAX: 125 };
+  /* How much a profit estimate counts toward the score, by how actionable it is. */
+  var TIMING = { NOW: 1, NEXT: 0.8, CLOSED: 0.5, FAR: 0.25, TREE: 0.5 };
+
   var WATER_RANK = { low: 1, medium: 2, high: 3, pond: 4 };
   var WATER_LABEL = { low: 'rain-fed or very little irrigation', medium: 'a borewell or limited irrigation', high: 'canal or plenty of irrigation', pond: 'a pond or wetland' };
   var NEED_RANK = { Low: 1, Medium: 2, High: 3, Pond: 4 };
@@ -138,25 +144,25 @@
     var avail = WATER_RANK[ctx.water], need = NEED_RANK[crop.water];
     if (need === 4 && ctx.water !== 'pond') return null;
     if (need < 4 && need > avail && ctx.water !== 'pond') return null;
-    if (need === 4) { score += 30; reasons.push('You have a pond, which this crop needs.'); }
-    else if (need === avail) { score += 30; reasons.push('Its water need (' + crop.water.toLowerCase() + ') matches what you have.'); }
-    else { score += 22; reasons.push('It needs ' + crop.water.toLowerCase() + ' water, less than you have, so irrigation cost stays low.'); }
+    if (need === 4) { score += SCORE.WATER_EXACT; reasons.push('You have a pond, which this crop needs.'); }
+    else if (need === avail) { score += SCORE.WATER_EXACT; reasons.push('Its water need (' + crop.water.toLowerCase() + ') matches what you have.'); }
+    else { score += SCORE.WATER_LESS; reasons.push('It needs ' + crop.water.toLowerCase() + ' water, less than you have, so irrigation cost stays low.'); }
 
     var soonest = Math.min.apply(null, crop.sowMonths.map(function (m) { return monthGap(ctx.month, m); }));
     var justPassed = Math.min.apply(null, crop.sowMonths.map(function (m) { return monthGap(m, ctx.month); })); // months since the most recent sow month
     var timing; // profit counts less when the sowing time is far away
-    if (soonest === 0) { score += 40; timing = 1; reasons.push('The sowing window is open now (' + monthList(crop.sowMonths) + ').'); }
-    else if (soonest === 1) { score += 22; timing = 0.8; reasons.push('Sowing opens next month (' + monthList(crop.sowMonths) + '), so you can prepare now.'); }
-    else if (justPassed <= 2) { score += 12; timing = 0.5; cautions.push('The sowing window (' + monthList(crop.sowMonths) + ') just closed; the next chance is in about ' + soonest + ' months. Sow late only if the field is ready and the variety is short duration.'); }
-    else { timing = 0.25; cautions.push('Sowing is in ' + monthList(crop.sowMonths) + ', ' + soonest + ' months from now.'); }
+    if (soonest === 0) { score += SCORE.SOW_NOW; timing = TIMING.NOW; reasons.push('The sowing window is open now (' + monthList(crop.sowMonths) + ').'); }
+    else if (soonest === 1) { score += SCORE.SOW_NEXT; timing = TIMING.NEXT; reasons.push('Sowing opens next month (' + monthList(crop.sowMonths) + '), so you can prepare now.'); }
+    else if (justPassed <= 2) { score += SCORE.SOW_CLOSED; timing = TIMING.CLOSED; cautions.push('The sowing window (' + monthList(crop.sowMonths) + ') just closed; the next chance is in about ' + soonest + ' months. Sow late only if the field is ready and the variety is short duration.'); }
+    else { timing = TIMING.FAR; cautions.push('Sowing is in ' + monthList(crop.sowMonths) + ', ' + soonest + ' months from now.'); }
 
-    if (ctx.district && crop.regions.indexOf(ctx.district) > -1) { score += 20; reasons.push('It is commonly grown in ' + ctx.district + '.'); }
+    if (ctx.district && crop.regions.indexOf(ctx.district) > -1) { score += SCORE.DISTRICT; reasons.push('It is commonly grown in ' + ctx.district + '.'); }
     else if (ctx.district) { cautions.push('Not a usual crop in ' + ctx.district + ', so local advice and seed may be harder to find.'); }
 
     if (ctx.soil && ctx.soil !== 'any') {
       var soilText = crop.soil.toLowerCase();
       var match = ctx.soil === 'clay' ? soilText.indexOf('clay') > -1 : soilText.indexOf(ctx.soil) > -1;
-      if (match) { score += 10; reasons.push('Suits ' + ctx.soil + ' soil (' + crop.soil.toLowerCase() + ').'); }
+      if (match) { score += SCORE.SOIL; reasons.push('Suits ' + ctx.soil + ' soil (' + crop.soil.toLowerCase() + ').'); }
       else cautions.push('Prefers ' + crop.soil.toLowerCase() + ', your soil is ' + ctx.soil + '.');
     }
 
@@ -164,7 +170,7 @@
     var revenue = ppq === null ? 0 : Math.round(ctx.acres * crop.yieldQ * ppq);
     var cost = Math.round(ctx.acres * crop.costAcre);
     if (crop.longTerm) cautions.push('Tree crop: the orchard takes several years to bear fruit, so the income shown is for a mature orchard.');
-    if (crop.longTerm) timing *= 0.5;
+    if (crop.longTerm) timing *= TIMING.TREE;
     return { crop: crop, timing: timing, score: score, reasons: reasons, cautions: cautions, estimate: { revenue: revenue, cost: cost, profit: revenue - cost } };
   }
 
@@ -210,10 +216,10 @@
     });
     var maxProfit = Math.max.apply(null, scored.map(function (r) { return r.estimate.profit; }).concat([1]));
     scored.forEach(function (r) {
-      var bonus = r.estimate.profit > 0 ? Math.round(25 * Math.sqrt(r.estimate.profit / maxProfit) * r.timing) : 0;
+      var bonus = r.estimate.profit > 0 ? Math.round(SCORE.PROFIT_MAX * Math.sqrt(r.estimate.profit / maxProfit) * r.timing) : 0;
       r.score += bonus;
       r.reasons.push(r.estimate.profit > 0 ? 'Estimated profit about Rs ' + r.estimate.profit.toLocaleString('en-IN') + ' on ' + ctx.acres + ' acres (sample prices).' : 'At sample prices this crop may not cover its cost.');
-      r.percent = Math.round(r.score / 125 * 100);
+      r.percent = Math.round(r.score / SCORE.MAX * 100);
     });
     scored.sort(function (a, b) { return b.score - a.score || b.estimate.profit - a.estimate.profit; });
     var top = scored.slice(0, 3);

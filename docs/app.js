@@ -16,6 +16,12 @@
   function add(parent) { for (var i = 1; i < arguments.length; i++) parent.appendChild(arguments[i]); return parent; }
   function rupee(n) { return 'Rs ' + Number(n).toLocaleString('en-IN'); }
   function cropById(id) { return data.crops.filter(function (c) { return c.id === id; })[0]; }
+  /** Sorted list of every district at least one crop is grown in. */
+  function districtNames() {
+    var seen = {};
+    data.crops.forEach(function (c) { c.regions.forEach(function (r) { seen[r] = 1; }); });
+    return Object.keys(seen).sort();
+  }
 
   /**
    * Loads the reference dataset once. On GitHub Pages there is no API, so it reads
@@ -24,12 +30,12 @@
    * @returns {Promise<{crops: Array, prices: Array, schemes: Array, note: string}>}
    */
   function loadData() {
-    if (/github\.io$/.test(location.hostname)) return fetch('data.json?v=20261205e').then(function (r) { return r.json(); });
+    if (/github\.io$/.test(location.hostname)) return fetch('data.json?v=20261205f').then(function (r) { return r.json(); });
     return fetch('api/bootstrap').then(function (r) {
       if (!r.ok) throw new Error('no api');
       return r.json();
     }).then(function (j) { live = true; return j; }).catch(function () {
-      return fetch('data.json?v=20261205e').then(function (r) { return r.json(); });
+      return fetch('data.json?v=20261205f').then(function (r) { return r.json(); });
     });
   }
 
@@ -187,9 +193,7 @@
     m.value = String(new Date().getMonth() + 1);
     var d = $('a-district');
     d.appendChild(new Option('Choose district', ''));
-    var names = {};
-    data.crops.forEach(function (c) { c.regions.forEach(function (r) { names[r] = 1; }); });
-    Object.keys(names).sort().forEach(function (n) { d.appendChild(new Option(n, n)); });
+    districtNames().forEach(function (n) { d.appendChild(new Option(n, n)); });
   }
   function fieldErr(id, msg) {
     $(id + '-err').textContent = msg || '';
@@ -260,9 +264,7 @@
     var month = new Date().getMonth() + 1;
     advisorFill(); $('adv-form').addEventListener('submit', submitAdvice);
     renderNow(month); renderCalendar(month); renderPrices(); renderSchemes();
-    var districts = {};
-    data.crops.forEach(function (c) { c.regions.forEach(function (r) { districts[r] = 1; }); });
-    Object.keys(districts).sort().forEach(function (n) {
+    districtNames().forEach(function (n) {
       $('district').appendChild(new Option(n, n));
       $('f-district').appendChild(new Option(n, n));
     });
