@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgriTech Bihar | Empowering Farmers Through Technology</title>
+<meta name="description" content="Crop advice, mandi prices, government schemes and a query desk for Bihar farmers.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to main content</a>
+<header>
+  <h1>AgriTech Bihar <span lang="hi">| किसान साथी</span></h1>
+  <p>Empowering Farmers Through Technology</p>
+  <nav aria-label="Sections">
+    <a href="#crops">Crops</a><a href="#prices">Mandi prices</a><a href="#schemes">Schemes</a><a href="#estimate">Income estimator</a><a href="#help">Ask an expert</a>
+  </nav>
+</header>
+<main id="main">
+  <section id="crops" aria-labelledby="h-crops">
+    <h2 id="h-crops">Crop advisor <span lang="hi">(फसल सलाह)</span></h2>
+    <form id="crop-form" class="row">
+      <div><label for="season">Season</label>
+        <select id="season"><option value="">All seasons</option><option value="kharif">Kharif (Jun-Oct)</option><option value="rabi">Rabi (Nov-Apr)</option><option value="zaid">Zaid (summer)</option></select></div>
+      <div><label for="district">District</label><select id="district"><option value="">All districts</option></select></div>
+      <div><label for="q">Search crop</label><input id="q" type="search" maxlength="40" autocomplete="off"></div>
+    </form>
+    <p id="crop-status" role="status" aria-live="polite"></p>
+    <div id="crop-list" class="cards"></div>
+  </section>
+
+  <section id="prices" aria-labelledby="h-prices">
+    <h2 id="h-prices">Mandi prices <span lang="hi">(मंडी भाव)</span></h2>
+    <p class="note" id="price-note"></p>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="h-prices">
+      <table><caption class="sr">Indicative mandi prices in rupees</caption>
+        <thead><tr><th scope="col">Crop</th><th scope="col">Mandi</th><th scope="col">Unit</th><th scope="col">Min (Rs)</th><th scope="col">Max (Rs)</th><th scope="col">Average (Rs)</th></tr></thead>
+        <tbody id="price-body"></tbody></table>
+    </div>
+  </section>
+
+  <section id="schemes" aria-labelledby="h-schemes">
+    <h2 id="h-schemes">Government schemes <span lang="hi">(सरकारी योजनाएं)</span></h2>
+    <div id="scheme-list" class="cards"></div>
+  </section>
+
+  <section id="estimate" aria-labelledby="h-est">
+    <h2 id="h-est">Income estimator <span lang="hi">(कमाई का अनुमान)</span></h2>
+    <form id="est-form" class="row" novalidate>
+      <div><label for="e-crop">Crop</label><select id="e-crop" required></select></div>
+      <div><label for="e-acres">Land (acres)</label><input id="e-acres" type="number" min="0.1" max="1000" step="0.1" required></div>
+      <div><label for="e-yield">Yield per acre (quintal)</label><input id="e-yield" type="number" min="0.1" max="10000" step="0.1" required></div>
+      <div><label for="e-cost">Cost per acre (Rs)</label><input id="e-cost" type="number" min="0" step="100" value="0"></div>
+      <div><button type="submit">Calculate</button></div>
+    </form>
+    <p id="est-result" role="status" aria-live="polite" class="result"></p>
+  </section>
+
+  <section id="help" aria-labelledby="h-help">
+    <h2 id="h-help">Ask an expert <span lang="hi">(सवाल पूछें)</span></h2>
+    <form id="query-form" novalidate>
+      <div><label for="f-name">Name</label><input id="f-name" maxlength="60" required autocomplete="name" aria-describedby="e-name"><span class="err" id="e-name"></span></div>
+      <div><label for="f-phone">Mobile number</label><input id="f-phone" inputmode="numeric" maxlength="10" required autocomplete="tel-national" aria-describedby="e-phone"><span class="err" id="e-phone"></span></div>
+      <div><label for="f-district">District</label><select id="f-district" required aria-describedby="e-district"></select><span class="err" id="e-district"></span></div>
+      <div><label for="f-message">Your question</label><textarea id="f-message" rows="4" maxlength="500" required aria-describedby="e-message"></textarea><span class="err" id="e-message"></span></div>
+      <button type="submit">Send question</button>
+      <p id="query-result" role="status" aria-live="polite" class="result"></p>
+    </form>
+  </section>
+</main>
+<footer><p>Sample data for demonstration. Confirm prices and scheme rules with your block agriculture office.</p></footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+:root{--g:#1b5e20;--g2:#e8f5e9;--ink:#1a1a1a;--line:#9e9e9e}
+*{box-sizing:border-box}
+body{margin:0;font:1rem/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#fafafa}
+.skip{position:absolute;left:-999px;top:0;background:#000;color:#fff;padding:.5rem 1rem}
+.skip:focus{left:0;z-index:10}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+header{background:var(--g);color:#fff;padding:1.5rem 1rem 0}
+header h1{margin:0;font-size:1.8rem}header p{margin:.25rem 0 1rem}
+nav{display:flex;flex-wrap:wrap;gap:.25rem}
+nav a{color:#fff;padding:.6rem 1rem;text-decoration:underline}
+main{max-width:1000px;margin:0 auto;padding:1rem}
+section{background:#fff;border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}
+h2{color:var(--g);margin-top:0}
+.row{display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end}
+.row>div{flex:1 1 180px}
+label{display:block;font-weight:600;margin-bottom:.25rem}
+input,select,textarea{width:100%;padding:.6rem;font:inherit;border:1px solid var(--line);border-radius:6px;background:#fff}
+form#query-form>div{margin-bottom:1rem}
+button{background:var(--g);color:#fff;border:0;border-radius:6px;padding:.7rem 1.4rem;font:inherit;font-weight:600;cursor:pointer;min-height:44px}
+button:hover{background:#2e7d32}
+:focus-visible{outline:3px solid #ff6f00;outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1rem}
+.card{border:1px solid #c8e6c9;background:var(--g2);border-radius:8px;padding:1rem}
+.card h3{margin:.0 0 .5rem;color:var(--g)}
+.card ul{padding-left:1.2rem;margin:.5rem 0 0}
+.table-wrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th,td{border:1px solid #ccc;padding:.5rem;text-align:left}
+th{background:var(--g2)}
+.note{font-size:.9rem;color:#444}
+.err{display:block;color:#b71c1c;font-size:.9rem;min-height:1.2em}
+.result{font-weight:600}
+footer{text-align:center;padding:1rem;color:#444;font-size:.9rem}
+@media (prefers-reduced-motion:no-preference){button{transition:background .2s}}

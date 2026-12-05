@@ -1,0 +1,91 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const { createApp } = require('../src/app');
+
+let server, base;
+test.before(async () => {
+  server = createApp({ rateMax: 1000 }).listen(0);
+  await new Promise(r => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(() => server.close());
+
+const post = (p, body) => fetch(base + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+test('health works', async () => {
+  const r = await fetch(base + '/health');
+  assert.strictEqual(r.status, 200);
+  assert.deepStrictEqual(await r.json(), { status: 'ok' });
+});
+test('security headers are set and x-powered-by hidden', async () => {
+  const r = await fetch(base + '/health');
+  assert.ok(r.headers.get('content-security-policy'));
+  assert.strictEqual(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.strictEqual(r.headers.get('x-powered-by'), null);
+});
+test('crops filter by season', async () => {
+  const j = await (await fetch(base + '/api/crops?season=rabi')).json();
+  assert.ok(j.count > 0 && j.crops.every(c => c.season === 'rabi'));
+});
+test('crops reject bad season', async () => {
+  assert.strictEqual((await fetch(base + '/api/crops?season=winter')).status, 400);
+});
+test('crops search and district', async () => {
+  const j = await (await fetch(base + '/api/crops?district=Darbhanga')).json();
+  assert.ok(j.crops.some(c => c.id === 'makhana'));
+  const k = await (await fetch(base + '/api/crops?q=wheat')).json();
+  assert.strictEqual(k.count, 1);
+});
+test('crop by id and 404', async () => {
+  assert.strictEqual((await fetch(base + '/api/crops/rice')).status, 200);
+  assert.strictEqual((await fetch(base + '/api/crops/nope')).status, 404);
+});
+test('prices include modal', async () => {
+  const j = await (await fetch(base + '/api/prices?crop=wheat')).json();
+  assert.ok(j.count >= 1 && j.prices[0].modal > 0);
+});
+test('schemes by tag', async () => {
+  const j = await (await fetch(base + '/api/schemes?tag=insurance')).json();
+  assert.strictEqual(j.count, 1);
+});
+test('estimate computes profit', async () => {
+  const r = await post('/api/estimate', { cropId: 'wheat', acres: 2, yieldPerAcre: 18, costPerAcre: 20000 });
+  const j = await r.json();
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(j.profit, j.revenue - j.totalCost);
+  assert.ok(j.revenue > 0);
+});
+test('estimate rejects bad input', async () => {
+  assert.strictEqual((await post('/api/estimate', { cropId: 'wheat', acres: -1, yieldPerAcre: 5 })).status, 400);
+  assert.strictEqual((await post('/api/estimate', { cropId: 'x', acres: 1, yieldPerAcre: 5 })).status, 400);
+});
+test('query accepted when valid', async () => {
+  const r = await post('/api/queries', { name: 'Ramesh Kumar', phone: '9876543210', district: 'Patna', message: 'When should I sow wheat?' });
+  assert.strictEqual(r.status, 201);
+});
+test('query validation returns field errors', async () => {
+  const r = await post('/api/queries', { name: '', phone: '123', district: '', message: 'hi' });
+  const j = await r.json();
+  assert.strictEqual(r.status, 400);
+  assert.ok(j.fields.name && j.fields.phone && j.fields.district && j.fields.message);
+});
+test('malformed JSON gives 400 not 500', async () => {
+  const r = await fetch(base + '/api/queries', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{bad' });
+  assert.strictEqual(r.status, 400);
+});
+test('oversized body rejected', async () => {
+  const r = await post('/api/queries', { message: 'x'.repeat(20000) });
+  assert.strictEqual(r.status, 400);
+});
+test('rate limit kicks in', async () => {
+  const s = createApp({ rateMax: 3 }).listen(0);
+  await new Promise(r => s.once('listening', r));
+  const u = `http://127.0.0.1:${s.address().port}/api/schemes`;
+  let last;
+  for (let i = 0; i < 5; i++) last = (await fetch(u)).status;
+  s.close();
+  assert.strictEqual(last, 429);
+});
+test('unknown route 404 json', async () => {
+  assert.strictEqual((await fetch(base + '/api/unknown')).status, 404);
+});
