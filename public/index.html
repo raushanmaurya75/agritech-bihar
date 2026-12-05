@@ -17,7 +17,7 @@
 <header class="top">
   <a class="brand" href="#top" id="top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29V14M16 14C16 8 11 5 6 5c0 6 4 9 10 9ZM16 18c0-5 4-8 10-8 0 5-4 8-10 8Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AgriTech Bihar</span></a>
   <nav aria-label="Sections">
-    <a href="#calendar">Calendar</a><a href="#crops">Crops</a><a href="#prices">Prices</a><a href="#schemes">Schemes</a><a href="#estimate">Estimator</a><a href="#help">Ask</a>
+    <a href="#advisor">Advisor</a><a href="#calendar">Calendar</a><a href="#crops">Crops</a><a href="#prices">Prices</a><a href="#schemes">Schemes</a><a href="#estimate">Estimator</a><a href="#help">Ask</a>
   </nav>
 </header>
 
@@ -27,7 +27,7 @@
       <p class="eyebrow">Empowering Farmers Through Technology</p>
       <h1 id="h-hero">Know what to sow, where to sell, and what help you can claim.</h1>
       <p class="lead">A plain guide for Bihar's farmers: what the month asks of your field, what the mandi pays, and which government schemes are yours to apply for. <span lang="hi">खेत की बात, एक जगह।</span></p>
-      <p class="cta"><a class="btn" href="#calendar">See this month</a><a class="btn ghost" href="#help">Ask a question</a></p>
+      <p class="cta"><a class="btn" href="#advisor">Get crop advice</a><a class="btn ghost" href="#help">Ask a question</a></p>
     </div>
     <svg class="field" viewBox="0 0 420 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustration of crop rows under a low sun">
       <circle cx="310" cy="86" r="42" fill="#e9b949"/>
@@ -38,6 +38,26 @@
       </g>
       <path d="M0 250Q140 215 280 245T420 235V300H0Z" fill="#6e8b4e" opacity=".55"/>
     </svg>
+  </section>
+
+  <section id="advisor" aria-labelledby="h-adv">
+    <div class="head"><h2 id="h-adv">Kisan Saathi advisor <span lang="hi">किसान साथी सलाहकार</span></h2></div>
+    <p class="muted">Tell us about your field. We rank crops for you and show the reason for every pick, then list the schemes you can use and what to do next.</p>
+    <div class="split advisor">
+      <form id="adv-form" novalidate>
+        <div class="field-row"><label for="a-district">Your district</label><select id="a-district" required aria-describedby="a-district-err"></select><span class="err" id="a-district-err"></span></div>
+        <div class="two">
+          <div class="field-row"><label for="a-acres">Land (acres)</label><input id="a-acres" type="number" inputmode="decimal" min="0.1" max="1000" step="any" required aria-describedby="a-acres-err"><span class="err" id="a-acres-err"></span></div>
+          <div class="field-row"><label for="a-month">Month</label><select id="a-month"></select></div>
+        </div>
+        <div class="field-row"><label for="a-water">Water you have</label>
+          <select id="a-water" required aria-describedby="a-water-err"><option value="">Choose</option><option value="low">Rain-fed or very little</option><option value="medium">Borewell or limited irrigation</option><option value="high">Canal or plenty of irrigation</option><option value="pond">Pond or wetland</option></select><span class="err" id="a-water-err"></span></div>
+        <div class="field-row"><label for="a-soil">Soil</label>
+          <select id="a-soil"><option value="any">Not sure</option><option value="sandy">Sandy</option><option value="loam">Loam (balanced)</option><option value="clay">Clay (heavy, holds water)</option></select></div>
+        <button class="btn" type="submit">Get advice</button>
+      </form>
+      <div id="adv-result" class="advice" role="status" aria-live="polite" tabindex="-1"><p class="muted">Your ranked crops appear here.</p></div>
+    </div>
   </section>
 
   <section id="calendar" aria-labelledby="h-cal">

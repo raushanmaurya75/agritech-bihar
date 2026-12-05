@@ -109,3 +109,11 @@ test('hardening headers and bootstrap caching', async () => {
   assert.strictEqual(r.headers.get('cross-origin-resource-policy'), 'same-origin');
   assert.match(r.headers.get('cache-control'), /max-age=300/);
 });
+test('advice endpoint returns ranked advice and rejects bad input', async () => {
+  const ok = await post('/api/advice', { district: 'Patna', acres: 2, water: 'medium', soil: 'any', month: 12 });
+  const j = await ok.json();
+  assert.strictEqual(ok.status, 200);
+  assert.strictEqual(j.recommendations[0].crop.id, 'wheat');
+  assert.ok(j.schemes.length && j.nextSteps.length);
+  assert.strictEqual((await post('/api/advice', { acres: -3, water: 'low', month: 1 })).status, 400);
+});

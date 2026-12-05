@@ -62,5 +62,117 @@
     };
   }
 
-  return { clean: clean, filterCrops: filterCrops, averagePrice: averagePrice, estimate: estimate, validateQuery: validateQuery, cropsForMonth: cropsForMonth };
+
+  var WATER_RANK = { low: 1, medium: 2, high: 3, pond: 4 };
+  var WATER_LABEL = { low: 'rain-fed or very little irrigation', medium: 'a borewell or limited irrigation', high: 'canal or plenty of irrigation', pond: 'a pond or wetland' };
+  var NEED_RANK = { Low: 1, Medium: 2, High: 3, Pond: 4 };
+  var MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var UNITS_PER_QUINTAL = { 'quintal': 1, 'kg': 100, '10 kg': 10 };
+
+  function monthGap(from, to) { return (to - from + 12) % 12; } // months until `to`, 0 = same month
+
+  /* Rs per quintal for a crop, converted from each mandi's unit, averaged over mandis. */
+  function pricePerQuintal(prices, cropId) {
+    var rows = prices.filter(function (p) { return p.cropId === cropId; });
+    if (!rows.length) return null;
+    var sum = rows.reduce(function (s, p) { return s + ((p.min + p.max) / 2) * (UNITS_PER_QUINTAL[p.unit] || 1); }, 0);
+    return sum / rows.length;
+  }
+
+  function monthList(months) { return months.map(function (m) { return MONTH_NAMES[m - 1].slice(0, 3); }).join(', '); }
+
+  /* Scores one crop for a farmer's context. Returns null when the crop is not workable at all
+     (the water it needs is more than the farmer has), so it is never recommended. */
+  function scoreCrop(crop, prices, ctx) {
+    var reasons = [], cautions = [], score = 0;
+    var avail = WATER_RANK[ctx.water], need = NEED_RANK[crop.water];
+    if (need === 4 && ctx.water !== 'pond') return null;
+    if (need < 4 && need > avail && ctx.water !== 'pond') return null;
+    if (need === 4) { score += 30; reasons.push('You have a pond, which this crop needs.'); }
+    else if (need === avail) { score += 30; reasons.push('Its water need (' + crop.water.toLowerCase() + ') matches what you have.'); }
+    else { score += 22; reasons.push('It needs ' + crop.water.toLowerCase() + ' water, less than you have, so irrigation cost stays low.'); }
+
+    var soonest = Math.min.apply(null, crop.sowMonths.map(function (m) { return monthGap(ctx.month, m); }));
+    if (soonest === 0) { score += 40; reasons.push('The sowing window is open now (' + monthList(crop.sowMonths) + ').'); }
+    else if (soonest === 1) { score += 22; reasons.push('Sowing opens next month (' + monthList(crop.sowMonths) + '), so you can prepare now.'); }
+    else if (soonest === 11) { score += 12; cautions.push('The sowing window just closed last month (' + monthList(crop.sowMonths) + '). Sow only if the field is ready and the variety is short duration.'); }
+    else { cautions.push('Sowing is in ' + monthList(crop.sowMonths) + ', ' + soonest + ' months from now.'); }
+
+    if (ctx.district && crop.regions.indexOf(ctx.district) > -1) { score += 20; reasons.push('It is commonly grown in ' + ctx.district + '.'); }
+    else if (ctx.district) { cautions.push('Not a usual crop in ' + ctx.district + ', so local advice and seed may be harder to find.'); }
+
+    if (ctx.soil && ctx.soil !== 'any') {
+      var soilText = crop.soil.toLowerCase();
+      var match = ctx.soil === 'clay' ? soilText.indexOf('clay') > -1 : soilText.indexOf(ctx.soil) > -1;
+      if (match) { score += 10; reasons.push('Suits ' + ctx.soil + ' soil (' + crop.soil.toLowerCase() + ').'); }
+      else cautions.push('Prefers ' + crop.soil.toLowerCase() + ', your soil is ' + ctx.soil + '.');
+    }
+
+    var ppq = pricePerQuintal(prices, crop.id);
+    var revenue = ppq === null ? 0 : Math.round(ctx.acres * crop.yieldQ * ppq);
+    var cost = Math.round(ctx.acres * crop.costAcre);
+    if (crop.longTerm) cautions.push('Tree crop: the orchard takes several years to bear fruit, so the income shown is for a mature orchard.');
+    var timing = soonest === 0 ? 1 : soonest === 1 ? 0.8 : soonest === 11 ? 0.5 : 0.25; // profit counts less when the sowing time is far away
+    if (crop.longTerm) timing *= 0.5;
+    return { crop: crop, timing: timing, score: score, reasons: reasons, cautions: cautions, estimate: { revenue: revenue, cost: cost, profit: revenue - cost } };
+  }
+
+  /* Government schemes that fit this farmer, each with the reason it applies. */
+  function matchSchemes(schemes, ctx) {
+    var out = [];
+    schemes.forEach(function (s) {
+      var why = null;
+      if (s.id === 'pm-kisan') why = ctx.acres <= 5 ? 'You farm ' + ctx.acres + ' acres, so you are likely a small or marginal farmer.' : 'You hold farmland. Check the income rules on the portal.';
+      else if (s.id === 'pmfby') why = 'Insures the crop against flood, drought and pests, which matters most for the crop you pick.';
+      else if (s.id === 'kcc') why = 'Cheap credit for seed and inputs before the season starts.';
+      else if (s.id === 'dbt-diesel') { if (ctx.water === 'low' || ctx.water === 'medium') why = 'Your irrigation is limited, so diesel support for pumps can help when the state opens it.'; }
+      else if (s.id === 'soil-health') why = 'A free soil test shows exactly how much fertiliser you need.';
+      if (why) out.push({ id: s.id, name: s.name, benefit: s.benefit, how: s.how, why: why });
+    });
+    return out;
+  }
+
+  /* Ranked, explained crop advice for one farmer.
+     ctx: { district, acres, water: low|medium|high|pond, soil: any|sandy|loam|clay, month: 1-12 }
+     Returns { error } or { ctx, recommendations[], excluded[], schemes[], nextSteps[] }. */
+  function advise(data, input) {
+    input = input || {};
+    var ctx = {
+      district: clean(input.district, 40),
+      acres: Number(input.acres),
+      water: clean(input.water, 10).toLowerCase(),
+      soil: clean(input.soil || 'any', 10).toLowerCase(),
+      month: Number(input.month)
+    };
+    if (!isFinite(ctx.acres) || ctx.acres <= 0 || ctx.acres > 1000) return { error: 'Enter your land size in acres (more than 0, up to 1000)' };
+    if (!WATER_RANK[ctx.water]) return { error: 'Choose your water availability' };
+    if (['any', 'sandy', 'loam', 'clay'].indexOf(ctx.soil) < 0) return { error: 'Choose a soil type' };
+    if (!(ctx.month >= 1 && ctx.month <= 12) || ctx.month % 1 !== 0) return { error: 'Choose a month' };
+
+    var scored = [], excluded = [];
+    data.crops.forEach(function (c) {
+      var r = scoreCrop(c, data.prices, ctx);
+      if (r) scored.push(r); else excluded.push({ id: c.id, name: c.name, reason: 'Needs ' + c.water.toLowerCase() + ' water, but you have ' + WATER_LABEL[ctx.water] + '.' });
+    });
+    var maxProfit = Math.max.apply(null, scored.map(function (r) { return r.estimate.profit; }).concat([1]));
+    scored.forEach(function (r) {
+      var bonus = r.estimate.profit > 0 ? Math.round(25 * Math.sqrt(r.estimate.profit / maxProfit) * r.timing) : 0;
+      r.score += bonus;
+      r.reasons.push(r.estimate.profit > 0 ? 'Estimated profit about Rs ' + r.estimate.profit.toLocaleString('en-IN') + ' on ' + ctx.acres + ' acres (sample prices).' : 'At sample prices this crop may not cover its cost.');
+      r.percent = Math.round(r.score / 125 * 100);
+    });
+    scored.sort(function (a, b) { return b.score - a.score || b.estimate.profit - a.estimate.profit; });
+    var top = scored.slice(0, 3);
+    var steps = [];
+    if (top.length) {
+      var best = top[0].crop;
+      var gap = Math.min.apply(null, best.sowMonths.map(function (m) { return monthGap(ctx.month, m); }));
+      steps.push(gap === 0 ? 'Start field preparation and sowing of ' + best.name.replace(/ \(.*\)/, '') + ' now.' : 'Plan ' + best.name.replace(/ \(.*\)/, '') + ' for ' + monthList(best.sowMonths) + ' and prepare the field before that.');
+      steps.push('Get a free soil test from the block agriculture office before buying fertiliser.');
+      steps.push('Enrol for crop insurance through your bank or CSC before the season cut-off.');
+    } else steps.push('No crop fits your water level this month. Ask a local agriculture officer about pumps, ponds or drought-hardy varieties.');
+    return { ctx: ctx, recommendations: top, others: scored.slice(3), excluded: excluded, schemes: matchSchemes(data.schemes, ctx), nextSteps: steps };
+  }
+
+  return { advise: advise, pricePerQuintal: pricePerQuintal, matchSchemes: matchSchemes, clean: clean, filterCrops: filterCrops, averagePrice: averagePrice, estimate: estimate, validateQuery: validateQuery, cropsForMonth: cropsForMonth };
 });

@@ -74,3 +74,75 @@ test('no inline scripts, inline styles or inline handlers (CSP friendly)', () =>
 test('live regions exist for results', () => {
   assert.ok((html.match(/aria-live="polite"/g) || []).length >= 3);
 });
+
+// ---- Kisan Saathi advisor ----
+const { schemes } = require('../src/data');
+const data = { crops, prices, schemes };
+const base = { district: 'Darbhanga', acres: 2, water: 'medium', soil: 'loam', month: 12 };
+
+test('advise ranks in-season crops first and explains every pick', () => {
+  const r = L.advise(data, base);
+  assert.strictEqual(r.recommendations[0].crop.id, 'wheat');
+  assert.ok(r.recommendations.length <= 3);
+  for (const x of r.recommendations) assert.ok(x.reasons.length >= 3 && x.percent > 0 && x.percent <= 100);
+  const scores = r.recommendations.map(x => x.score);
+  assert.deepStrictEqual(scores, [...scores].sort((a, b) => b - a));
+});
+test('advise never recommends a crop the water cannot support', () => {
+  const r = L.advise(data, { ...base, water: 'low', month: 10 });
+  const ids = r.recommendations.map(x => x.crop.id);
+  assert.ok(ids.includes('lentil') && ids.includes('mustard'));
+  assert.ok(!ids.includes('rice') && !ids.includes('sugarcane') && !ids.includes('makhana'));
+  assert.ok(r.excluded.some(e => e.id === 'rice' && /water/.test(e.reason)));
+});
+test('advise recommends makhana only when a pond is available', () => {
+  assert.strictEqual(L.advise(data, { ...base, water: 'pond' }).recommendations[0].crop.id, 'makhana');
+  assert.ok(!L.advise(data, { ...base, water: 'high' }).recommendations.some(x => x.crop.id === 'makhana'));
+});
+test('advise changes with the month (kharif vs rabi)', () => {
+  assert.strictEqual(L.advise(data, { ...base, water: 'high', month: 6 }).recommendations[0].crop.id, 'rice');
+  const nov = L.advise(data, { ...base, district: 'Patna', water: 'high', month: 11 }).recommendations.map(x => x.crop.id);
+  assert.ok(nov.includes('wheat') && !nov.includes('rice'));
+});
+test('advise rewards district and soil fit and warns on mismatch', () => {
+  const home = L.advise(data, { ...base, district: 'Patna' }).recommendations.find(x => x.crop.id === 'wheat');
+  const away = L.advise(data, { ...base, district: 'Siwan' }).recommendations.find(x => x.crop.id === 'wheat');
+  assert.ok(home.score > away.score);
+  assert.ok(away.cautions.some(c => /Not a usual crop/.test(c)));
+  const sandy = L.advise(data, { ...base, soil: 'sandy' }).recommendations.find(x => x.crop.id === 'wheat');
+  assert.ok(sandy.cautions.some(c => /Prefers/.test(c)));
+});
+test('advise scales income with land size and keeps long-term crops honest', () => {
+  const one = L.advise(data, { ...base, acres: 1 }).recommendations.find(x => x.crop.id === 'wheat').estimate.revenue;
+  const two = L.advise(data, { ...base, acres: 2 }).recommendations.find(x => x.crop.id === 'wheat').estimate.revenue;
+  assert.ok(Math.abs(two - 2 * one) <= 2);
+  const litchi = L.advise(data, base).recommendations.find(x => x.crop.id === 'litchi');
+  assert.ok(litchi.cautions.some(c => /Tree crop/.test(c)));
+});
+test('advise matches schemes to the farmer and gives next steps', () => {
+  const dry = L.advise(data, { ...base, water: 'low', month: 10 });
+  assert.ok(dry.schemes.some(s => s.id === 'dbt-diesel'));
+  const wet = L.advise(data, { ...base, water: 'high' });
+  assert.ok(!wet.schemes.some(s => s.id === 'dbt-diesel'));
+  assert.ok(wet.schemes.some(s => s.id === 'pm-kisan' && /small or marginal/.test(s.why)));
+  assert.ok(L.advise(data, { ...base, acres: 10 }).schemes.find(s => s.id === 'pm-kisan').why.includes('Check'));
+  assert.ok(dry.nextSteps.length >= 3);
+});
+test('advise validates input and tolerates hostile text', () => {
+  for (const bad of [{ acres: 0 }, { acres: 'abc' }, { acres: 5000 }, { water: 'ocean' }, { water: '' }, { soil: 'rock' }, { month: 13 }, { month: 0 }, { month: 2.5 }]) {
+    assert.ok(L.advise(data, { ...base, ...bad }).error, JSON.stringify(bad));
+  }
+  assert.ok(L.advise(data, undefined).error);
+  const odd = L.advise(data, { ...base, district: '<img src=x onerror=alert(1)>' });
+  assert.ok(!odd.error && odd.ctx.district.length <= 40);
+});
+test('unit conversion makes litchi and makhana prices comparable per quintal', () => {
+  assert.strictEqual(L.pricePerQuintal(prices, 'makhana'), 75000);
+  assert.strictEqual(L.pricePerQuintal(prices, 'litchi'), 9000);
+  assert.strictEqual(L.pricePerQuintal(prices, 'wheat'), (2375 + 2340) / 2);
+  assert.strictEqual(L.pricePerQuintal(prices, 'zzz'), null);
+});
+test('advisor form is labelled in the page', () => {
+  for (const id of ['a-district', 'a-acres', 'a-month', 'a-water', 'a-soil']) assert.ok(html.includes(`for="${id}"`), id);
+  assert.match(html, /id="adv-result"[^>]*aria-live="polite"/);
+});

@@ -143,3 +143,25 @@ footer p{margin:.2rem 0}
 .schemes summary{align-items:center}
 .schemes summary span{margin-left:auto}
 .noscript{margin:0;padding:1rem;background:#fff3cd;text-align:center}
+
+.advisor{align-items:start}
+.advice{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:1.2rem 1.4rem}
+.advice:focus{outline:3px solid var(--clay)}
+.advice h3{font-size:1.15rem;margin:1.2rem 0 .4rem}
+.advice h4{font:700 .8rem var(--sans);text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:.8rem 0 .2rem}
+.advice ul,.advice ol{margin:.2rem 0;padding-left:1.2rem}
+.picks{list-style:none;padding:0!important}
+.picks>li{border-top:1px solid var(--line);padding:1rem 0}
+.picks>li:first-child{border-top:0;padding-top:.2rem}
+.pick-head{display:flex;justify-content:space-between;align-items:baseline;gap:1rem}
+.pick-head h3{margin:0}
+.fit{font-weight:700;color:var(--leaf-d);white-space:nowrap}
+.meter{height:10px;background:#e6dfca;border-radius:999px;margin:.4rem 0 .2rem;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--leaf);border-radius:999px}
+.caution li::marker{color:var(--clay)}
+.est{margin:.6rem 0 0;font-weight:600}
+.sch li{margin-bottom:.5rem}
+.sch .how{display:block;color:var(--muted);font-size:.92rem}
+.skipped{margin-top:.8rem;color:var(--muted)}
+.skipped summary{cursor:pointer}
+@media (max-width:820px){.advisor{grid-template-columns:1fr}}

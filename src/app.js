@@ -103,6 +103,13 @@ function createApp(options = {}) {
     res.json(result);
   });
 
+  // Context-aware crop advisor, same logic the static site runs in the browser.
+  app.post('/api/advice', (req, res) => {
+    const result = logic.advise({ crops, prices, schemes }, req.body);
+    if (result.error) return res.status(400).json({ error: result.error });
+    res.json(result);
+  });
+
   app.post('/api/queries', (req, res) => {
     const { value, fields } = logic.validateQuery(req.body);
     if (Object.keys(fields).length) return res.status(400).json({ error: 'Please fix the form', fields });

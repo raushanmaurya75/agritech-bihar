@@ -175,9 +175,80 @@
     } else showEstimate(estimateLocal(v));
   }
 
+
+  // ---------- advisor ----------
+  function advisorFill() {
+    var m = $('a-month');
+    FULL.forEach(function (n, i) { m.appendChild(new Option(n, String(i + 1))); });
+    m.value = String(new Date().getMonth() + 1);
+    var d = $('a-district');
+    d.appendChild(new Option('Choose district', ''));
+    var names = {};
+    data.crops.forEach(function (c) { c.regions.forEach(function (r) { names[r] = 1; }); });
+    Object.keys(names).sort().forEach(function (n) { d.appendChild(new Option(n, n)); });
+  }
+  function fieldErr(id, msg) {
+    $(id + '-err').textContent = msg || '';
+    if (msg) $(id).setAttribute('aria-invalid', 'true'); else $(id).removeAttribute('aria-invalid');
+  }
+  function list(items, cls) { var ul = el('ul', null, cls); items.forEach(function (t) { ul.appendChild(el('li', t)); }); return ul; }
+  function renderAdvice(r) {
+    var box = $('adv-result'); box.textContent = '';
+    if (r.error) { box.appendChild(el('p', r.error, 'result')); return; }
+    var c = r.ctx;
+    box.appendChild(el('p', 'For ' + c.acres + ' acres in ' + c.district + ', ' + FULL[c.month - 1] + '. Ranked by season, water, district, soil and profit.', 'muted'));
+    if (!r.recommendations.length) box.appendChild(el('p', r.nextSteps[0], 'result'));
+    var ol = el('ol', null, 'picks');
+    r.recommendations.forEach(function (x, i) {
+      var li = el('li');
+      var head = el('div', null, 'pick-head');
+      add(head, el('h3', (i + 1) + '. ' + x.crop.name.replace(/ \(.*\)/, '')), el('span', x.percent + '% fit', 'fit'));
+      var meter = el('div', null, 'meter'); meter.setAttribute('role', 'img'); meter.setAttribute('aria-label', x.percent + ' percent fit');
+      var fill = el('i'); fill.style.width = x.percent + '%'; meter.appendChild(fill);
+      add(li, head, meter, el('h4', 'Why this crop'), list(x.reasons));
+      if (x.cautions.length) add(li, el('h4', 'Watch out'), list(x.cautions, 'caution'));
+      var est = x.estimate;
+      li.appendChild(el('p', 'Sample estimate: income ' + rupee(est.revenue) + ', cost ' + rupee(est.cost) + ', ' + (est.profit >= 0 ? 'profit ' : 'loss ') + rupee(Math.abs(est.profit)), 'est'));
+      ol.appendChild(li);
+    });
+    box.appendChild(ol);
+    if (r.excluded.length) {
+      var det = el('details', null, 'skipped'); det.appendChild(el('summary', 'Crops left out for your water level (' + r.excluded.length + ')'));
+      det.appendChild(list(r.excluded.map(function (e) { return e.name + ': ' + e.reason; })));
+      box.appendChild(det);
+    }
+    box.appendChild(el('h3', 'Schemes you can use'));
+    var sl = el('ul', null, 'sch');
+    r.schemes.forEach(function (s) {
+      var li = el('li'); li.appendChild(el('strong', s.name)); li.appendChild(el('span', ' ' + s.why));
+      li.appendChild(el('span', ' How: ' + s.how, 'how')); sl.appendChild(li);
+    });
+    box.appendChild(sl);
+    box.appendChild(el('h3', 'Next steps'));
+    var nl = el('ol', null, 'steps'); r.nextSteps.forEach(function (t) { nl.appendChild(el('li', t)); }); box.appendChild(nl);
+    box.focus();
+  }
+  function submitAdvice(e) {
+    e.preventDefault();
+    var v = { district: $('a-district').value, acres: $('a-acres').value, water: $('a-water').value, soil: $('a-soil').value, month: $('a-month').value };
+    var bad = {};
+    if (!v.district) bad['a-district'] = 'Choose your district';
+    if (!(Number(v.acres) > 0 && Number(v.acres) <= 1000)) bad['a-acres'] = 'Enter land in acres (up to 1000)';
+    if (!v.water) bad['a-water'] = 'Choose the water you have';
+    ['a-district', 'a-acres', 'a-water'].forEach(function (id) { fieldErr(id, bad[id]); });
+    var first = Object.keys(bad)[0];
+    if (first) { $(first).focus(); return; }
+    if (live) {
+      fetch('api/advice', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) })
+        .then(function (r) { return r.json(); }).then(renderAdvice)
+        .catch(function () { renderAdvice(L.advise(data, v)); });
+    } else renderAdvice(L.advise(data, v));
+  }
+
   function init(d) {
     data = d;
     var month = new Date().getMonth() + 1;
+    advisorFill(); $('adv-form').addEventListener('submit', submitAdvice);
     renderNow(month); renderCalendar(month); renderPrices(); renderSchemes();
     var districts = {};
     data.crops.forEach(function (c) { c.regions.forEach(function (r) { districts[r] = 1; }); });

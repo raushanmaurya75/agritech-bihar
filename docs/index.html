@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgriTech Bihar | Empowering Farmers Through Technology</title>
+<meta name="description" content="Crop calendar, mandi prices, government schemes and an income estimator for Bihar farmers.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="theme-color" content="#f4efe3">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<noscript><p class="noscript">This guide needs JavaScript to load crop and price data.</p></noscript>
+<a class="skip" href="#main">Skip to main content</a>
+
+<header class="top">
+  <a class="brand" href="#top" id="top"><svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 29V14M16 14C16 8 11 5 6 5c0 6 4 9 10 9ZM16 18c0-5 4-8 10-8 0 5-4 8-10 8Z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>AgriTech Bihar</span></a>
+  <nav aria-label="Sections">
+    <a href="#advisor">Advisor</a><a href="#calendar">Calendar</a><a href="#crops">Crops</a><a href="#prices">Prices</a><a href="#schemes">Schemes</a><a href="#estimate">Estimator</a><a href="#help">Ask</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero" aria-labelledby="h-hero">
+    <div class="hero-text">
+      <p class="eyebrow">Empowering Farmers Through Technology</p>
+      <h1 id="h-hero">Know what to sow, where to sell, and what help you can claim.</h1>
+      <p class="lead">A plain guide for Bihar's farmers: what the month asks of your field, what the mandi pays, and which government schemes are yours to apply for. <span lang="hi">खेत की बात, एक जगह।</span></p>
+      <p class="cta"><a class="btn" href="#advisor">Get crop advice</a><a class="btn ghost" href="#help">Ask a question</a></p>
+    </div>
+    <svg class="field" viewBox="0 0 420 300" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Illustration of crop rows under a low sun">
+      <circle cx="310" cy="86" r="42" fill="#e9b949"/>
+      <path d="M0 150Q120 112 230 140T420 120V300H0Z" fill="#c9d3a5"/>
+      <path d="M0 190Q140 150 260 180T420 160V300H0Z" fill="#9fb673"/>
+      <g fill="none" stroke="#5f7f47" stroke-width="3" stroke-linecap="round">
+        <path d="M-10 300 130 205M30 300 170 205M70 300 210 205M110 300 250 205M150 300 290 205M190 300 330 205M230 300 370 205M270 300 410 205M310 300 450 205"/>
+      </g>
+      <path d="M0 250Q140 215 280 245T420 235V300H0Z" fill="#6e8b4e" opacity=".55"/>
+    </svg>
+  </section>
+
+  <section id="advisor" aria-labelledby="h-adv">
+    <div class="head"><h2 id="h-adv">Kisan Saathi advisor <span lang="hi">किसान साथी सलाहकार</span></h2></div>
+    <p class="muted">Tell us about your field. We rank crops for you and show the reason for every pick, then list the schemes you can use and what to do next.</p>
+    <div class="split advisor">
+      <form id="adv-form" novalidate>
+        <div class="field-row"><label for="a-district">Your district</label><select id="a-district" required aria-describedby="a-district-err"></select><span class="err" id="a-district-err"></span></div>
+        <div class="two">
+          <div class="field-row"><label for="a-acres">Land (acres)</label><input id="a-acres" type="number" inputmode="decimal" min="0.1" max="1000" step="any" required aria-describedby="a-acres-err"><span class="err" id="a-acres-err"></span></div>
+          <div class="field-row"><label for="a-month">Month</label><select id="a-month"></select></div>
+        </div>
+        <div class="field-row"><label for="a-water">Water you have</label>
+          <select id="a-water" required aria-describedby="a-water-err"><option value="">Choose</option><option value="low">Rain-fed or very little</option><option value="medium">Borewell or limited irrigation</option><option value="high">Canal or plenty of irrigation</option><option value="pond">Pond or wetland</option></select><span class="err" id="a-water-err"></span></div>
+        <div class="field-row"><label for="a-soil">Soil</label>
+          <select id="a-soil"><option value="any">Not sure</option><option value="sandy">Sandy</option><option value="loam">Loam (balanced)</option><option value="clay">Clay (heavy, holds water)</option></select></div>
+        <button class="btn" type="submit">Get advice</button>
+      </form>
+      <div id="adv-result" class="advice" role="status" aria-live="polite" tabindex="-1"><p class="muted">Your ranked crops appear here.</p></div>
+    </div>
+  </section>
+
+  <section id="calendar" aria-labelledby="h-cal">
+    <div class="head"><h2 id="h-cal">Crop calendar <span lang="hi">फसल कैलेंडर</span></h2><p id="month-label" class="muted"></p></div>
+    <div id="now" class="now" aria-live="polite"></div>
+    <div class="cal-wrap" tabindex="0" role="region" aria-label="Twelve month sowing and harvest chart, scrolls sideways on small screens">
+      <table class="cal">
+        <caption class="sr">Sowing and harvest months for each crop</caption>
+        <thead><tr><th scope="col">Crop</th></tr></thead>
+        <tbody id="cal-body"></tbody>
+      </table>
+    </div>
+    <p class="legend"><span class="key sow"></span>Sow <span class="key har"></span>Harvest</p>
+  </section>
+
+  <section id="crops" aria-labelledby="h-crops">
+    <div class="head"><h2 id="h-crops">Crop guide <span lang="hi">फसल सलाह</span></h2></div>
+    <form id="crop-form" class="filters">
+      <div class="field-row"><label for="season">Season</label>
+        <select id="season"><option value="">All seasons</option><option value="kharif">Kharif (Jun-Oct)</option><option value="rabi">Rabi (Nov-Apr)</option><option value="zaid">Zaid (summer)</option></select></div>
+      <div class="field-row"><label for="district">District</label><select id="district"><option value="">All districts</option></select></div>
+      <div class="field-row"><label for="q">Search</label><input id="q" type="search" maxlength="40" autocomplete="off" placeholder="Crop name"></div>
+    </form>
+    <p id="crop-status" class="muted" role="status" aria-live="polite"></p>
+    <div id="crop-list" class="crop-list"></div>
+  </section>
+
+  <section id="prices" aria-labelledby="h-prices">
+    <div class="head"><h2 id="h-prices">Mandi prices <span lang="hi">मंडी भाव</span></h2></div>
+    <p class="muted" id="price-note"></p>
+    <ul id="price-list" class="prices"></ul>
+  </section>
+
+  <section id="schemes" aria-labelledby="h-schemes">
+    <div class="head"><h2 id="h-schemes">Government schemes <span lang="hi">सरकारी योजनाएं</span></h2></div>
+    <div id="scheme-list" class="schemes"></div>
+  </section>
+
+  <section id="estimate" class="split" aria-labelledby="h-est">
+    <div>
+      <h2 id="h-est">Income estimator <span lang="hi">कमाई का अनुमान</span></h2>
+      <p class="muted">Rough income from your land at the average mandi price for the crop.</p>
+      <form id="est-form" novalidate>
+        <div class="field-row"><label for="e-crop">Crop</label><select id="e-crop" required></select></div>
+        <div class="two">
+          <div class="field-row"><label for="e-acres">Land (acres)</label><input id="e-acres" type="number" inputmode="decimal" min="0.1" max="1000" step="any" required></div>
+          <div class="field-row"><label for="e-yield">Yield per acre (quintal)</label><input id="e-yield" type="number" inputmode="decimal" min="0.1" max="10000" step="any" required></div>
+        </div>
+        <div class="field-row"><label for="e-cost">Cost per acre (Rs)</label><input id="e-cost" type="number" inputmode="numeric" min="0" step="any" value="0"></div>
+        <button class="btn" type="submit">Calculate</button>
+      </form>
+    </div>
+    <div id="est-result" class="receipt" role="status" aria-live="polite"><p class="muted">Your result appears here.</p></div>
+  </section>
+
+  <section id="help" class="split" aria-labelledby="h-help">
+    <div>
+      <h2 id="h-help">Ask an expert <span lang="hi">सवाल पूछें</span></h2>
+      <p class="muted">Write your question and leave a mobile number. An agriculture officer can call you back.</p>
+    </div>
+    <form id="query-form" novalidate>
+      <div class="field-row"><label for="f-name">Name</label><input id="f-name" maxlength="60" required autocomplete="name" aria-describedby="e-name"><span class="err" id="e-name"></span></div>
+      <div class="field-row"><label for="f-phone">Mobile number</label><input id="f-phone" inputmode="numeric" maxlength="10" required autocomplete="tel-national" aria-describedby="e-phone"><span class="err" id="e-phone"></span></div>
+      <div class="field-row"><label for="f-district">District</label><select id="f-district" required aria-describedby="e-district"></select><span class="err" id="e-district"></span></div>
+      <div class="field-row"><label for="f-message">Your question</label><textarea id="f-message" rows="4" maxlength="500" required aria-describedby="e-message"></textarea><span class="err" id="e-message"></span></div>
+      <button class="btn" type="submit">Send question</button>
+      <p id="query-result" class="result" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+</main>
+
+<footer>
+  <p><strong>AgriTech Bihar</strong> &middot; Sample data for demonstration. Confirm prices and scheme rules with your block agriculture office.</p>
+  <p id="mode" class="muted"></p>
+</footer>
+<script src="logic.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
