@@ -7,6 +7,30 @@ Kisan Saathi is a farmer help portal for Bihar. It gives context-aware crop advi
 ## Chosen vertical
 **AgriTech Bihar: Empowering Farmers Through Technology.** Bihar farmers mostly hold small plots and decide what to grow using habit, word of mouth and guesswork. Useful facts (what suits this month, what the mandi pays, which scheme they qualify for) are spread over many places. This project puts them in one plain, mobile-first page and turns them into a decision.
 
+## Who it is for (persona)
+The design centres on one person: a small or marginal farmer in Bihar with 1-5 acres, a low-cost Android phone, a patchy data connection and limited English, who decides what to grow from habit and word of mouth. Every design choice follows from that:
+- Mobile-first, one-column layout with large tap targets; the whole page is about 250 KB and runs fully on static hosting, so a slow network or a missing server never blocks it.
+- Plain words and short sentences, Hindi labels on every section and a Hindi summary line for the top pick.
+- Numbers a farmer actually thinks in: acres, quintals, rupees, mandi names, district names.
+- Advice is explained in words (why this crop, what to watch out for), never just a score, because trust needs reasons.
+
+## Decision logic (how the assistant thinks)
+The Kisan Saathi advisor is a transparent rule-and-score engine, not a black box. From the farmer's context (district, land in acres, water available, soil, month) it:
+1. **Derives the season** from the month (kharif Jun-Oct, rabi Nov-Apr, zaid May) and opens with what that season means for the decision.
+2. **Rules out** crops the available water cannot support (rice needs high water; makhana needs a pond), and says why each was left out.
+3. **Scores** the rest out of 125 with fixed, visible weights:
+
+   | Signal | Points |
+   | --- | --- |
+   | Sowing window open now / opens next month / just closed | 40 / 22 / 12 |
+   | Water need matches exactly / needs less than available | 30 / 22 |
+   | Commonly grown in the farmer's district | 20 |
+   | Soil type matches | 10 |
+   | Profit bonus (square-root scaled, discounted when sowing is far away and for tree crops) | up to 25 |
+
+4. **Converts** mixed mandi units (quintal, kg, 10 kg) to rupees per quintal so crops compare fairly.
+5. **Explains** every pick in words with a per-acre income, cost and profit estimate, **matches schemes** to the farmer's situation, and ends with concrete next steps including a water-specific tip.
+
 ## Approach and logic
 The core is the **Kisan Saathi advisor** (`advise()` in `public/logic.js`). The farmer gives district, land in acres, water available, soil and month (today by default). For each crop the advisor:
 1. **Rules out** crops the water cannot support (for example rice needs high water; makhana needs a pond).
@@ -75,3 +99,12 @@ gcloud run deploy agritech-bihar --source . --region asia-south1 --allow-unauthe
 The app listens on `$PORT` (set by Cloud Run) and has a `/health` endpoint.
 
 Data is sample data for demonstration only.
+
+## Challenge checklist
+- **Public GitHub repository** with a **single branch** (main), **under 10 MB** (about 0.3 MB).
+- **README** covers the chosen vertical, approach and logic, how it works, and assumptions (this file).
+- **Smart, dynamic assistant**: the Kisan Saathi advisor builds every answer fresh from the farmer's inputs and the current month; no fixed text, no two contexts give the same advice.
+- **Logical decisions from user context**: a transparent rule-and-score engine with visible weights (Decision logic above).
+- **Practical real-world usability**: works on GitHub Pages with no server, mobile-first for cheap Android phones, Hindi labels and summary, honest about sample data, question desk works in demo mode offline.
+- **Clean, maintainable code**: one shared pure-logic module used by both browser and server, JSDoc, ESLint clean, 50+ tests, one runtime dependency.
+- **Design around the vertical's persona and logic**: see Who it is for and Decision logic above.
