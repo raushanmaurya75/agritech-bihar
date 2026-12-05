@@ -89,3 +89,16 @@ test('rate limit kicks in', async () => {
 test('unknown route 404 json', async () => {
   assert.strictEqual((await fetch(base + '/api/unknown')).status, 404);
 });
+
+test('bootstrap returns full dataset with month data', async () => {
+  const j = await (await fetch(base + '/api/bootstrap')).json();
+  assert.ok(j.crops.length && j.prices.length && j.schemes.length);
+  assert.ok(j.crops.every(c => c.sowMonths.length && c.harvestMonths.length && c.sowMonths.concat(c.harvestMonths).every(m => m >= 1 && m <= 12)));
+});
+test('static data.json matches source data', async () => {
+  const { crops, prices, schemes } = require('../src/data');
+  const j = await (await fetch(base + '/data.json')).json();
+  assert.deepStrictEqual(j.crops, crops);
+  assert.deepStrictEqual(j.prices, prices);
+  assert.deepStrictEqual(j.schemes, schemes);
+});

@@ -52,6 +52,11 @@ function createApp(options = {}) {
 
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
+  // One call for the whole reference dataset. The front end filters locally.
+  app.get('/api/bootstrap', (req, res) => {
+    res.json({ crops, prices, schemes, note: 'Indicative sample prices in Rs. Check your local mandi for live rates.' });
+  });
+
   app.get('/api/crops', (req, res) => {
     const season = clean(req.query.season, 10).toLowerCase();
     const q = clean(req.query.q, 40).toLowerCase();
